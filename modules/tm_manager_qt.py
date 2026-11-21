@@ -14,8 +14,10 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QTabWidget,
                               QGroupBox, QTextEdit, QComboBox, QSpinBox,
                               QProgressBar, QProgressDialog, QWidget, QStyle,
                               QStyledItemDelegate, QApplication,
-                              QAbstractItemView, QStyleOptionViewItem)
-from PyQt6.QtCore import Qt, QThread, pyqtSignal, QSize, QRect, QRectF, QTimer
+                              QAbstractItemView, QStyleOptionViewItem,
+                              QPlainTextEdit, QFrame, QAbstractItemDelegate)
+from PyQt6.QtCore import (Qt, QThread, pyqtSignal, QSize, QRect, QRectF, QTimer,
+                          QEvent)
 from PyQt6.QtGui import (QColor, QFont, QImage, QPainter, QPalette,
                          QTextDocument, QAbstractTextDocumentLayout,
                          QKeySequence)
@@ -344,6 +346,93 @@ class HighlightDelegate(QStyledItemDelegate):
         return QSize(int(doc.idealWidth()), max(int(doc.size().height()) + 8, 50))
 
 
+class _ROCellEditor(QPlainTextEdit):
+    """Read-only cell editor of Browse All (BATCH TM6, задача A1).
+
+    Opens over a cell on double-click / F2 so a FRAGMENT of the text can
+    be selected and copied. The cell itself stays read-only: the delegate
+    setModelData is a no-op, so nothing is ever written to the model, the
+    database or the log (решение TM3.1 — записи правятся только в
+    Edit/Maintain TM — сохранено).
+
+    Key handling (BATCH TM6, задача A1.2):
+      - Copy (Ctrl+C): copies the SELECTED fragment; with an empty
+        selection copies the FULL cell text — the same value the table's
+        own Ctrl+C copies when no editor is open;
+      - Delete/Backspace are ACCEPTED here and do nothing. Read-only
+        QPlainTextEdit ignores them, and an IGNORED key event propagates
+        up to the table, whose Key_Delete handler deletes TM rows with a
+        confirmation dialog (BATCH TM2, задача 4) — swallowing these keys
+        in the editor is what keeps that from firing while editing;
+      - everything else keeps the default QPlainTextEdit behaviour
+        (cursor keys, selection with Shift/mouse, Esc falls through to
+        the delegate's eventFilter, which closes the editor).
+    """
+
+    def __init__(self, full_text: str, parent=None):
+        super().__init__(parent)
+        self._full_text = full_text
+        self.setReadOnly(True)
+        # setReadOnly() alone leaves only TextSelectableByMouse (measured:
+        # flags = TextSelectableByMouse), so cursor movement and selection
+        # with the KEYBOARD (arrows, Shift+arrows, Ctrl+A) silently do
+        # nothing. The keyboard selection is part of the feature (задача
+        # A1.1), so restore it explicitly.
+        self.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByKeyboard
+            | Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        # Scrollbars would only cover text: the editor is exactly one row
+        # of the table and the row is sized to fit the whole wrapped text.
+        self.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        # Text metrics align with the painted cell: _BrowserCellDelegate
+        # pads vertically by PAD_Y // 2 = 3 px, and a 3 px document margin
+        # makes the wrapped text fit the row height exactly (row height =
+        # document height + PAD_Y = margin*2 + text height).
+        self.document().setDocumentMargin(3)
+        # BATCH TM6, задача A1.3: контраст текста НА ВЫДЕЛЕНИИ >= 4.5:1.
+        # Дефолтный Windows-синий #0078d7 с белым текстом даёт 4.4997:1
+        # (замер tm6-сьюта) — на волосок ниже WCAG AA. Темы приложения не
+        # задают QPlainTextEdit::selection в QSS — выделение рендерится из
+        # палитры, поэтому правим ПАЛИТРУ редактора: сдвигаем светлоту
+        # выделения (сохраняя белый текст и вид платформы) до достижения
+        # 4.5:1. Локально для этого редактора, глобальную палитру не трогаем.
+        pal = self.palette()
+        hl = pal.color(QPalette.ColorGroup.Active, QPalette.ColorRole.Highlight)
+        hlt = pal.color(QPalette.ColorGroup.Active,
+                        QPalette.ColorRole.HighlightedText)
+        for _ in range(24):
+            l_hl = _wcag_luminance(hl)
+            l_hlt = _wcag_luminance(hlt)
+            lo, hi = sorted((l_hl, l_hlt))
+            if (hi + 0.05) / (lo + 0.05) >= 4.5:
+                break
+            hl = (hl.darker(110) if l_hlt > l_hl else hl.lighter(110))
+        pal.setColor(QPalette.ColorGroup.Active, QPalette.ColorRole.Highlight, hl)
+        pal.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Highlight, hl)
+        self.setPalette(pal)
+
+    def keyPressEvent(self, event):
+        # BATCH TM6, задача A1.2: Delete/Backspace в редакторе ничего не
+        # удаляют и не доходят до таблицы (у таблицы Delete = удаление
+        # записей TM с окном подтверждения).
+        if event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
+            event.accept()
+            return
+        if event.matches(QKeySequence.StandardKey.Copy):
+            if self.textCursor().hasSelection():
+                super().keyPressEvent(event)  # copies the selection
+            else:
+                # No fragment selected: same value as the table's Ctrl+C.
+                QApplication.clipboard().setText(self._full_text)
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+
 def _wcag_luminance(color) -> float:
     """WCAG relative luminance of a QColor (0..1). Used to pick the text
     colour that stays readable on the actual cell background (BATCH TM3.1,
@@ -407,6 +496,9 @@ class _BrowserCellDelegate(QStyledItemDelegate):
         self._whole_words = False
         self._enabled = True
         self._bg_cache = {}
+        # The read-only cell editor this delegate has open, if any
+        # (BATCH TM6, задача A1) — used by close_active_editor().
+        self._active_editor = None
 
     def set_highlight(self, term: str, whole_words: bool = False,
                       enabled: bool = True):
@@ -417,6 +509,85 @@ class _BrowserCellDelegate(QStyledItemDelegate):
         self._term = term or ""
         self._whole_words = bool(whole_words)
         self._enabled = bool(enabled)
+
+    # ------------------------------------------------------------------
+    # BATCH TM6, задача A1: read-only cell editor.
+    #
+    # Double-click / F2 over a cell opens _ROCellEditor (setReadOnly):
+    # a fragment of the text can be selected and copied, but nothing is
+    # ever written — setModelData is a no-op (решение TM3.1: из таблицы
+    # не пишется ни в модель/ячейку, ни в БД, ни в лог).
+    # ------------------------------------------------------------------
+
+    def createEditor(self, parent, option, index):
+        text = index.data(Qt.ItemDataRole.DisplayRole)
+        editor = _ROCellEditor("" if text is None else str(text), parent)
+        editor.setPlainText("" if text is None else str(text))
+        self._active_editor = editor
+        return editor
+
+    def setEditorData(self, editor, index):
+        # The text was loaded in createEditor from the plain DisplayRole;
+        # nothing else to pull from the model.
+        return
+
+    def setModelData(self, editor, model, index):
+        # BATCH TM6, задача A1 (критично): редактор ТОЛЬКО-ЧТЕНИЕ —
+        # no-op, ничего не пишется ни в модель/ячейку, ни в БД, ни в лог.
+        return
+
+    def eventFilter(self, editor, event):
+        # BATCH TM6, задача A1: закрытие read-only редактора. Дефолтный
+        # QStyledItemDelegate::eventFilter в этой сборке Qt НЕ закрывает
+        # QPlainTextEdit ни по Esc, ни по FocusOut (recon probe: событие
+        # доходит до фильтра, closeEditor не испускается), поэтому закрытие
+        # делаем здесь явно через сигнал closeEditor — как это делает
+        # дефолтный фильтр для однострочных редакторов.
+        etype = event.type()
+        if etype == QEvent.Type.KeyPress:
+            if event.key() == Qt.Key.Key_Escape:
+                if editor is self._active_editor:
+                    self._active_editor = None
+                self.closeEditor.emit(
+                    editor, QAbstractItemDelegate.EndEditHint.RevertModelCache)
+                return True
+            # Return/Enter оставляем редактору (многострочный текст);
+            # остальное — дефолтное поведение фильтра.
+            return super().eventFilter(editor, event)
+        if etype == QEvent.Type.FocusOut:
+            # Потеря фокуса закрывает редактор (задача A1.1). Модальное
+            # закрытие окна/попапов редактор не открывает, проверка причины
+            # не нужна; если закрытие уже шло (Esc/hide), _active_editor
+            # пуст и повторный closeEditor не испускается.
+            if editor is self._active_editor:
+                self._active_editor = None
+                self.closeEditor.emit(
+                    editor, QAbstractItemDelegate.EndEditHint.NoHint)
+            return False
+        if (etype == QEvent.Type.Hide
+                and editor is self._active_editor):
+            # Редактор уже закрывается (Esc выше или модель сброшена) —
+            # только забываем указатель для close_active_editor().
+            self._active_editor = None
+        return super().eventFilter(editor, event)
+
+    def close_active_editor(self):
+        """Close the editor this delegate has open, if it is still open.
+
+        BATCH TM6, задача A1.4: a data rebuild (Refresh / Filter /
+        Clear / «TM:» / mode), a header sort or a sub-tab switch must not
+        leave a stale editor over changed data. closeEditor() with NoHint
+        commits nothing (setModelData is a no-op anyway)."""
+        editor = self._active_editor
+        self._active_editor = None
+        if editor is None:
+            return
+        try:
+            self._table.closeEditor(
+                editor, QAbstractItemDelegate.EndEditHint.NoHint)
+        except RuntimeError:
+            # C++ side already destroyed (model reset / dialog closed).
+            pass
 
     @staticmethod
     def match_ranges(text: str, term: str, whole_words: bool):
@@ -619,6 +790,10 @@ class _BrowserTable(QTableWidget):
     shown_to_user = pyqtSignal()
     viewport_resized = pyqtSignal()
 
+    # The cell delegates that own the read-only cell editor (BATCH TM6,
+    # задача A1); set by create_browser_tab after the delegates are built.
+    _editor_delegates = ()
+
     def keyPressEvent(self, event):
         if event.key() == Qt.Key.Key_Delete and self.selectedIndexes():
             self.delete_requested.emit()
@@ -637,6 +812,13 @@ class _BrowserTable(QTableWidget):
     def showEvent(self, event):
         super().showEvent(event)
         self.shown_to_user.emit()
+
+    def hideEvent(self, event):
+        # BATCH TM6, задача A1.4: a sub-tab switch / dialog close hides the
+        # table — the read-only cell editor must not survive hidden.
+        super().hideEvent(event)
+        for delegate in self._editor_delegates:
+            delegate.close_active_editor()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -1029,11 +1211,15 @@ class TMManagerDialog(QDialog):
         self.browser_table.setAlternatingRowColors(True)
         # Enable sorting by clicking column headers
         self.browser_table.setSortingEnabled(True)
-        # BATCH TM3.1, задача 5: ячейки Browse All только для чтения —
-        # правки остаются в Edit/Maintain TM (реализация записи в БД из
-        # таблицы — отдельное решение, задача 6 BATCH TM3 остановлена).
+        # BATCH TM3.1, задача 5: записи правятся только в Edit/Maintain TM —
+        # из таблицы ничего не пишется (задача 6 BATCH TM3 остановлена).
+        # BATCH TM6, задача A1: НО двойной клик / F2 теперь открывают
+        # ТОЛЬКО-ЧТЕНИЕ редактор (_BrowserCellDelegate.createEditor →
+        # _ROCellEditor с setModelData no-op), чтобы фрагмент текста можно
+        # было выделить и скопировать.
         self.browser_table.setEditTriggers(
-            QAbstractItemView.EditTrigger.NoEditTriggers)
+            QAbstractItemView.EditTrigger.DoubleClicked
+            | QAbstractItemView.EditTrigger.EditKeyPressed)
         # Delete key on the table deletes the selected rows (BATCH TM2, задача 4)
         self.browser_table.delete_requested.connect(self.delete_selected_entry)
         # BATCH TM3, задачи 1+3+7: ячейки рисует свой делегат (перенос по
@@ -1047,6 +1233,14 @@ class TMManagerDialog(QDialog):
         self.browser_table.setItemDelegateForColumn(2, self._target_delegate)
         for col in (0, 3, 4, 5):
             self.browser_table.setItemDelegateForColumn(col, self._plain_delegate)
+        # BATCH TM6, задача A1.4: таблица закрывает read-only редактор при
+        # сокрытии (переключение подвкладки, закрытие окна).
+        self.browser_table._editor_delegates = (
+            self._source_delegate, self._target_delegate, self._plain_delegate)
+        # BATCH TM6, задача A1.4: сортировка кликом по заголовку тоже
+        # закрывает редактор ДО перестановки строк.
+        self.browser_table.horizontalHeader().sortIndicatorChanged.connect(
+            lambda *_: self._close_browser_cell_editor())
         self.browser_table.shown_to_user.connect(self._on_browser_shown)
         self.browser_table.viewport_resized.connect(self._schedule_row_height_sync)
         self.browser_table.horizontalHeader().sectionResized.connect(
@@ -1217,6 +1411,11 @@ class TMManagerDialog(QDialog):
             limit = self.browser_limit.value()
             filter_text = self.browser_filter.text().strip()
 
+            # BATCH TM6, задача A1.4: rebuild закрывает read-only редактор
+            # ДО сброса содержимого (Refresh / Filter / Clear / «TM:» /
+            # «Search in» / Whole words все приходят сюда).
+            self._close_browser_cell_editor()
+
             # BATCH TM3.1, задача 4: список «TM:» пересобирается при каждом
             # refresh_browser (удалённая/переименованная TM исчезает, новая
             # появляется без перезапуска). Выбранная TM сохраняется, если
@@ -1263,26 +1462,27 @@ class TMManagerDialog(QDialog):
                 # ID as int DisplayRole: sorts numerically; entry id also kept
                 # in Qt.UserRole on EVERY cell so deletion keys stay valid
                 # no matter which column the user sorted by.
-                # BATCH TM3.1, задача 5: все ячейки только для чтения
-                # (_ro_item — без ItemIsEditable; правки записей остаются
-                # в Edit/Maintain TM).
-                id_item = self._ro_item()
+                # BATCH TM3.1, задача 5 + TM6, задача A1: записи правятся
+                # только в Edit/Maintain TM; ItemIsEditable разрешает
+                # ТОЛЬКО-ЧТЕНИЕ редактор (setModelData — no-op), чтобы
+                # фрагмент текста можно было выделить и скопировать.
+                id_item = self._cell_item()
                 id_item.setData(Qt.ItemDataRole.DisplayRole, entry_id)
                 id_item.setData(Qt.ItemDataRole.UserRole, entry_id)
                 table.setItem(row, 0, id_item)
-                source_item = self._ro_item(entry['source_text'])
+                source_item = self._cell_item(entry['source_text'])
                 source_item.setData(Qt.ItemDataRole.UserRole, entry_id)
                 table.setItem(row, 1, source_item)
-                target_item = self._ro_item(entry['target_text'])
+                target_item = self._cell_item(entry['target_text'])
                 target_item.setData(Qt.ItemDataRole.UserRole, entry_id)
                 table.setItem(row, 2, target_item)
-                tm_item = self._ro_item(entry['tm_id'])
+                tm_item = self._cell_item(entry['tm_id'])
                 tm_item.setData(Qt.ItemDataRole.UserRole, entry_id)
                 table.setItem(row, 3, tm_item)
-                usage_item = self._ro_item(str(entry.get('usage_count', 0)))
+                usage_item = self._cell_item(str(entry.get('usage_count', 0)))
                 usage_item.setData(Qt.ItemDataRole.UserRole, entry_id)
                 table.setItem(row, 4, usage_item)
-                modified_item = self._ro_item(entry.get('modified_date', '')[:16])
+                modified_item = self._cell_item(entry.get('modified_date', '')[:16])
                 modified_item.setData(Qt.ItemDataRole.UserRole, entry_id)
                 table.setItem(row, 5, modified_item)
             table.setUpdatesEnabled(True)
@@ -1309,11 +1509,16 @@ class TMManagerDialog(QDialog):
             self.log(f"Error refreshing TM browser: {e}")
 
     @staticmethod
-    def _ro_item(text: str = "") -> QTableWidgetItem:
-        """Read-only table item (BATCH TM3.1, задача 5): флаги без
-        ItemIsEditable, никаких itemChanged-эффектов."""
+    def _cell_item(text: str = "") -> QTableWidgetItem:
+        """Browser table cell item.
+
+        BATCH TM3.1, задача 5: правки записей остаются в Edit/Maintain TM —
+        никаких itemChanged-эффектов, ничего не пишется из таблицы.
+        BATCH TM6, задача A1: флаг ItemIsEditable нужен ТОЛЬКО чтобы
+        двойной клик / F2 открывали ТОЛЬКО-ЧТЕНИЕ редактор
+        (_ROCellEditor); setModelData делегата — no-op, так что и с этим
+        флагом из таблицы ничего не пишется."""
         item = QTableWidgetItem(text)
-        item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
         return item
 
     def _ensure_casefold_function(self):
@@ -1511,7 +1716,20 @@ class TMManagerDialog(QDialog):
         if not table.isVisible() or table.rowCount() == 0:
             return
         table.resizeRowsToContents()
-    
+
+    def _close_browser_cell_editor(self):
+        """Close the read-only cell editor, if one is open (BATCH TM6,
+        задача A1.4).
+
+        Explicit hook for every path that rebuilds or reshuffles the table:
+        refresh_browser, header sort (sortIndicatorChanged) and the table
+        hiding itself (sub-tab switch / dialog close, via hideEvent).
+        closeEditor() with NoHint commits nothing — setModelData of the
+        delegate is a no-op, so no write can happen on close."""
+        for delegate in (self._source_delegate, self._target_delegate,
+                         self._plain_delegate):
+            delegate.close_active_editor()
+
     def delete_selected_entry(self):
         """Delete ALL selected TM entries in one confirmed transaction"""
         # Collect unique entry ids from every selected row (Shift-range,

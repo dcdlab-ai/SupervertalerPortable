@@ -16805,7 +16805,16 @@ class SupervertalerQt(QMainWindow):
         target_lang_field = QLineEdit()
         target_lang_field.setPlaceholderText(self.tr("e.g., en, nl, de"))
         layout.addRow("Target Language:", target_lang_field)
-        
+
+        # BATCH TM6, задача B1: пара по умолчанию из ГЛОБАЛЬНЫХ настроек —
+        # то же, что в «Create New Translation Memory» (поля редактируемые;
+        # неизвестное/пустое значение оставляет поле пустым).
+        _default_src, _default_tgt = self._global_default_lang_codes()
+        if _default_src:
+            source_lang_field.setText(_default_src)
+        if _default_tgt:
+            target_lang_field.setText(_default_tgt)
+
         # Description
         desc_field = QTextEdit()
         desc_field.setMaximumHeight(80)
@@ -18129,24 +18138,56 @@ class SupervertalerQt(QMainWindow):
     # TRANSLATION MEMORY HELPER METHODS
     # ========================================================================
     
+    def _global_default_lang_codes(self):
+        """(source, target) base language codes for the «Create New» dialogs
+        (BATCH TM6, задача B1).
+
+        Reads the same pair the New Project dialog reads — the app-level
+        language settings self.source_language / self.target_language,
+        loaded from ui.language_settings in settings.json and synced with
+        the loaded project. Values arrive either as canonical names
+        ("English") or as plain codes ("en"); both map through the single
+        authority (modules.language_codes.base_code) to the base code the
+        TM metadata uses ("en"), the same format the TMX import path
+        stores. A value that is neither a canonical language name nor a
+        plain code — or empty — maps to "" so the dialog field stays empty
+        (the pre-TM6 behavior), without raising."""
+        from modules.language_codes import base_code
+        from modules.quicktrans import AVAILABLE_LANGUAGES
+
+        def _to_code(value):
+            if not value:
+                return ""
+            if value in AVAILABLE_LANGUAGES:
+                return base_code(value)
+            # A plain BCP-47-ish code ('en', 'ru', 'en-US') — not a name.
+            # Stricter than base_code itself, whose fallback maps any
+            # 2–3 letter word ('Klingon' → 'kl') to a pseudo-code.
+            if re.fullmatch(r"[a-z]{2,3}(?:[-_][A-Za-z]{2,4})?", value.strip()):
+                return base_code(value)
+            return ""
+
+        return (_to_code(getattr(self, 'source_language', None) or ""),
+                _to_code(getattr(self, 'target_language', None) or ""))
+
     def _show_create_tm_dialog(self, tm_metadata_mgr, refresh_callback, project_id):
         """Показывает диалог создания новой ТМ."""
         dialog = QDialog(self)
         dialog.setWindowTitle(self.tr("Create New Translation Memory"))
         dialog.setMinimumWidth(450)
-        
+
         layout = QFormLayout()
-        
+
         # TM Name
         name_field = QLineEdit()
         name_field.setPlaceholderText(self.tr("e.g., ClientX_Medical_2024"))
         layout.addRow("TM Name:", name_field)
-        
+
         # TM ID (auto-generated from name, but editable)
         tm_id_field = QLineEdit()
         tm_id_field.setPlaceholderText(self.tr("e.g., clientx_medical_2024"))
         layout.addRow("TM ID:", tm_id_field)
-        
+
         # Auto-generate TM ID from name
         def update_tm_id():
             name = name_field.text().strip()
@@ -18156,19 +18197,29 @@ class SupervertalerQt(QMainWindow):
                 # Remove special characters
                 tm_id = ''.join(c for c in tm_id if c.isalnum() or c == '_')
                 tm_id_field.setText(tm_id)
-        
+
         name_field.textChanged.connect(update_tm_id)
-        
+
         # Source language
         source_lang_field = QLineEdit()
         source_lang_field.setPlaceholderText(self.tr("e.g., en, nl, de"))
         layout.addRow("Source Language:", source_lang_field)
-        
+
         # Target language
         target_lang_field = QLineEdit()
         target_lang_field.setPlaceholderText(self.tr("e.g., en, nl, de"))
         layout.addRow("Target Language:", target_lang_field)
-        
+
+        # BATCH TM6, задача B1: пара по умолчанию из ГЛОБАЛЬНЫХ настроек
+        # (Settings → Translation Language Pair). Поля остаются свободно
+        # редактируемыми; значение, которого нет в каноническом маппинге,
+        # оставляет поле пустым (прежнее поведение, без исключений).
+        _default_src, _default_tgt = self._global_default_lang_codes()
+        if _default_src:
+            source_lang_field.setText(_default_src)
+        if _default_tgt:
+            target_lang_field.setText(_default_tgt)
+
         # Description
         desc_field = QTextEdit()
         desc_field.setMaximumHeight(80)
