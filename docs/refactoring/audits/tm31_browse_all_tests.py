@@ -21,8 +21,9 @@ BATCH TM3.1 suite — тесты ОТРИСОВКИ, КОНТРАСТА, ПРО�
      "reloaded on show"), refresh_browser пересобирает «TM:», выбор TM
      сохраняется / несуществующая -> All TMs; монолит — AST-проверки
      единой точки (реальный полный путь — recon R4, см. отчёт).
-  S5 read-only (задача 5): флаги без ItemIsEditable, NoEditTriggers,
-     двойной клик не открывает редактор; сортировка кликом работает.
+  S5 read-only (задача 5): с BATCH TM6 — двойной клик/F2 открывают
+     ТОЛЬКО-ЧТЕНИЕ редактор (ItemIsEditable + DoubleClicked|EditKeyPressed,
+     setModelData no-op); сортировка кликом работает.
 
 Запуск (из репозитория E:\Dev\SupervertalerPortable) — платформа
 «windows» с реальными шрифтами, окна за пределами экрана:
@@ -79,6 +80,7 @@ from PyQt6.QtCore import Qt, QRect
 from PyQt6.QtGui import QColor, QImage, QTextDocument
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (QApplication, QAbstractItemView, QGroupBox,
+                             QPlainTextEdit,
                              QStyleOptionViewItem, QTabWidget, QVBoxLayout,
                              QWidget)
 
@@ -694,7 +696,13 @@ def s4_freshness(app):
 # ---------------------------------------------------------------------------
 
 def s5_readonly(app):
-    print("--- S5 ячейки только для чтения ---")
+    # BATCH TM6: механизм read-only изменён НАМЕРЕННО — двойной клик / F2
+    # открывают ТОЛЬКО-ЧТЕНИЕ редактор (_ROCellEditor через createEditor,
+    # триггеры DoubleClicked|EditKeyPressed); инвариант «из таблицы ничего
+    # не пишется» сохранён: setModelData делегата — no-op. Проверки
+    # T-S5-1..T-S5-3 прежнего вида переписаны под новый инвариант (см.
+    # отчёт BATCH TM6).
+    print("--- S5 ячейки только для чтения (TM6: read-only редактор) ---")
     db = make_db()
     add(db, "readonly source", "readonly перевод")
     dlg = TMManagerDialog(None, db, log_callback=lambda m: None)
@@ -702,24 +710,34 @@ def s5_readonly(app):
     show_dialog_offscreen(dlg)
     pump(app)
 
-    all_ro = all(
-        not bool(table.item(r, c).flags() & Qt.ItemFlag.ItemIsEditable)
+    flags_ok = all(
+        bool(table.item(r, c).flags() & Qt.ItemFlag.ItemIsEditable)
         for r in range(table.rowCount()) for c in range(table.columnCount()))
-    check("T-S5-1 ни одна ячейка не имеет ItemIsEditable", all_ro)
+    check("T-S5-1 (TM6) все ячейки имеют ItemIsEditable — открывается "
+          "read-only редактор", flags_ok)
 
-    triggers_ok = table.editTriggers() == QAbstractItemView.EditTrigger.NoEditTriggers
-    check("T-S5-2 editTriggers == NoEditTriggers", triggers_ok,
-          str(table.editTriggers()))
+    triggers_ok = table.editTriggers() == (
+        QAbstractItemView.EditTrigger.DoubleClicked
+        | QAbstractItemView.EditTrigger.EditKeyPressed)
+    check("T-S5-2 (TM6) editTriggers == DoubleClicked|EditKeyPressed",
+          triggers_ok, str(table.editTriggers()))
 
-    # Двойной клик не открывает редактор
-    rect = table.visualItemRect(table.item(0, 1))
-    QTest.mouseDClick(table.viewport(), Qt.MouseButton.LeftButton,
-                      Qt.KeyboardModifier.NoModifier, rect.center())
-    pump(app)
-    editing_state = QAbstractItemView.State.EditingState.value
-    editor_absent = (table.state().value & editing_state) == 0
-    check("T-S5-3 двойной клик не открывает редактор", editor_absent,
-          f"state editing={bool(table.state().value & editing_state)}")
+    delegate = table.itemDelegateForColumn(1)
+    editor = delegate.createEditor(
+        table, QStyleOptionViewItem(), table.model().index(0, 1))
+    editor_ok = (editor is not None
+                 and isinstance(editor, QPlainTextEdit)
+                 and editor.isReadOnly())
+    model_before = table.model().index(0, 1).data(Qt.ItemDataRole.DisplayRole)
+    if editor is not None:
+        editor.setPlainText("HACKED")
+        delegate.setModelData(editor, table.model(), table.model().index(0, 1))
+        editor.deleteLater()
+    check("T-S5-3 (TM6) setModelData no-op — в модель/ячейку ничего не "
+          "пишется", editor_ok
+          and table.model().index(0, 1).data(Qt.ItemDataRole.DisplayRole)
+          == model_before,
+          f"editor: {editor.__class__.__name__ if editor else None}")
 
     # Сортировка по клику работает (read-only не ломает сортировку)
     table.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)

@@ -75,7 +75,8 @@ faulthandler.dump_traceback_later(300, repeat=True)
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QImage, QTextDocument, QFontMetrics
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QMessageBox, QStyleOptionViewItem
+from PyQt6.QtWidgets import (QApplication, QMessageBox, QStyleOptionViewItem,
+                             QPlainTextEdit)
 
 from modules.database_manager import DatabaseManager
 from modules.tm_manager_qt import TMManagerDialog, _BrowserCellDelegate
@@ -516,14 +517,28 @@ def s6_editor_stop():
     # BATCH TM3.1, задача 5 (намеренное изменение): ячейки только для
     # чтения — правки остаются в Edit/Maintain TM, записи в БД из таблицы
     # не делаются.
-    check("T21 BATCH TM3.1: ячейки без ItemIsEditable (read-only)",
-          not bool(table.item(0, 1).flags() & Qt.ItemFlag.ItemIsEditable))
-    editor = table.itemDelegateForColumn(1).createEditor(
+    # BATCH TM6: механизм read-only изменён НАМЕРЕННО — двойной клик / F2
+    # открывают ТОЛЬКО-ЧТЕНИЕ редактор (_ROCellEditor через createEditor,
+    # триггеры DoubleClicked|EditKeyPressed); инвариант TM3.1 «из таблицы
+    # ничего не пишется» сохранён: setModelData делегата — no-op.
+    # T21/T22 прежнего вида (без флагов / без редактора) переписаны под
+    # новый инвариант — см. отчёт BATCH TM6.
+    delegate = table.itemDelegateForColumn(1)
+    editor = delegate.createEditor(
         table, QStyleOptionViewItem(), table.model().index(0, 1))
-    check("T22 делегат НЕ создаёт QPlainTextEdit (задача 6 снята)",
-          editor is not None and editor.__class__.__name__ != "QPlainTextEdit",
+    check("T21 (TM6) делегат создаёт ТОЛЬКО-ЧТЕНИЕ редактор QPlainTextEdit",
+          editor is not None
+          and isinstance(editor, QPlainTextEdit)
+          and editor.isReadOnly(),
           f"editor class: {editor.__class__.__name__}")
-    editor.deleteLater()
+    model_before = table.model().index(0, 1).data(Qt.ItemDataRole.DisplayRole)
+    if editor is not None:
+        editor.setPlainText("HACKED")
+        delegate.setModelData(editor, table.model(), table.model().index(0, 1))
+        editor.deleteLater()
+    check("T22 (TM6) setModelData no-op — в модель/ячейку ничего не пишется",
+          table.model().index(0, 1).data(Qt.ItemDataRole.DisplayRole)
+          == model_before)
 
     item = table.item(0, 1)
     item.setText("EDITED-NOT-SAVED")
