@@ -20,7 +20,7 @@ from PyQt6.QtCore import (Qt, QThread, pyqtSignal, QSize, QRect, QRectF, QTimer,
                           QEvent)
 from PyQt6.QtGui import (QColor, QFont, QImage, QPainter, QPalette,
                          QTextDocument, QAbstractTextDocumentLayout,
-                         QKeySequence)
+                         QKeySequence, QTextCursor)
 import re
 import sqlite3
 import xml.etree.ElementTree as ET
@@ -367,6 +367,22 @@ class _ROCellEditor(QPlainTextEdit):
       - everything else keeps the default QPlainTextEdit behaviour
         (cursor keys, selection with Shift/mouse, Esc falls through to
         the delegate's eventFilter, which closes the editor).
+
+    BATCH TM6.1 (замечания Дмитрия по ручным тестам TM6):
+      - курсор встаёт на МЕСТО ДВОЙНОГО КЛИКА (координату сохраняет
+        _BrowserTable.mouseDoubleClickEvent; F2 без координаты — курсор
+        в начале, как было) и ВИДНО МИГАЕТ — read-only QPlainTextEdit
+        нарисованный Qt курсор не мигает (recon TM6.1: пиксели колонки
+        курсора одинаковы в двух моментах полупериода), поэтому штрих
+        рисуется в paintEvent и переключается таймером с системным
+        интервалом cursorFlashTime (0 = мигание отключено в системе —
+        штрих постоянный);
+      - подсветка найденного ВНУТРИ редактора: делегат подключается как
+        источник (set_highlight_source) и ЕДИНСТВЕННАЯ реализация
+        сопоставления (_BrowserCellDelegate.highlight_ranges →
+        match_ranges) отдаёт те же диапазоны, что красит ячейка; цвета
+        те же (#FFD54F фон, #1A1A1A текст). Пользовательское выделение
+        красится ПОВЕРХ extraSelection-фона (recon F2b) — различимо.
     """
 
     def __init__(self, full_text: str, parent=None):
@@ -414,6 +430,73 @@ class _ROCellEditor(QPlainTextEdit):
         pal.setColor(QPalette.ColorGroup.Active, QPalette.ColorRole.Highlight, hl)
         pal.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Highlight, hl)
         self.setPalette(pal)
+        # BATCH TM6.1, задачи 1.1/1.2: мигающий курсор. Нативный курсор
+        # read-only QPlainTextEdit ВИДЕН, но СТАТИЧЕН (recon TM6.1: колонка
+        # курсора пиксельно одинакова в двух моментах полупериода мигания;
+        # следует за cursorWidth; стоит даже в пробеле, где нет глифов).
+        # Прячем его (cursorWidth=0 — нативный штрих нулевой ширины не
+        # рисуется) и рисуем СВОЙ штрих в paintEvent, переключая таймером
+        # с СИСТЕМНЫМ интервалом (cursorFlashTime; 0 = мигание отключено
+        # в системе — штрих постоянный).
+        self.setCursorWidth(0)
+        self._caret_on = True
+        self._caret_timer = QTimer(self)
+        _flash = QApplication.instance().cursorFlashTime()
+        if _flash > 0:
+            self._caret_timer.setInterval(max(60, _flash // 2))
+            self._caret_timer.timeout.connect(self._toggle_caret)
+            self._caret_timer.start()
+        # BATCH TM6.1, задача 1.3: подсветка найденного подключается
+        # делегатом (set_highlight_source) и идёт через ЕДИНСТВЕННУЮ
+        # реализацию сопоставления match_ranges.
+        self._highlight_source = None
+
+    # ------------------------------------------------------------------
+    # BATCH TM6.1: мигающий курсор (задачи 1.1/1.2).
+    # ------------------------------------------------------------------
+
+    def _toggle_caret(self):
+        self._caret_on = not self._caret_on
+        r = self.cursorRect()
+        self.viewport().update(r.adjusted(-2, 0, 3, 0))
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        if not (self.hasFocus() and self._caret_on):
+            return
+        painter = QPainter(self.viewport())
+        r = self.cursorRect()
+        painter.fillRect(QRect(r.x(), r.y(), 1, r.height()),
+                         self.palette().text().color())
+
+    # ------------------------------------------------------------------
+    # BATCH TM6.1: подсветка найденного (задача 1.3) — тем же
+    # сопоставлением, что в ячейке, через делегат-источник.
+    # ------------------------------------------------------------------
+
+    def set_highlight_source(self, delegate):
+        """Attach the cell delegate as the APPLIED-filter source and apply
+        the highlight extraSelections immediately (the term state cannot
+        change while the editor is open: every filter change closes the
+        editor via refresh_browser, BATCH TM6)."""
+        self._highlight_source = delegate
+        self._apply_highlight_selections()
+
+    def _apply_highlight_selections(self):
+        if self._highlight_source is None:
+            return
+        selections = []
+        for start, end in self._highlight_source.highlight_ranges(
+                self._full_text):
+            es = QTextEdit.ExtraSelection()
+            cur = self.textCursor()
+            cur.setPosition(start)
+            cur.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
+            es.cursor = cur
+            es.format.setBackground(QColor(self._highlight_source.HIGHLIGHT_BG))
+            es.format.setForeground(QColor(self._highlight_source.HIGHLIGHT_FG))
+            selections.append(es)
+        self.setExtraSelections(selections)
 
     def keyPressEvent(self, event):
         # BATCH TM6, задача A1.2: Delete/Backspace в редакторе ничего не
@@ -478,7 +561,13 @@ class _BrowserCellDelegate(QStyledItemDelegate):
     # Total padding inside a cell, used by both paint() and sizeHint().
     PAD_X = 8   # 4 left + 4 right
     PAD_Y = 6   # 3 top + 3 bottom
-    HIGHLIGHT_CSS = "background-color: #FFD54F; color: #1A1A1A;"
+    # Highlight colours (BATCH TM6.1): one source for the cell HTML (via
+    # HIGHLIGHT_CSS) and the editor extraSelections — the editor must show
+    # the same match colours as the cell it covers.
+    HIGHLIGHT_BG = "#FFD54F"
+    HIGHLIGHT_FG = "#1A1A1A"
+    HIGHLIGHT_CSS = (f"background-color: {HIGHLIGHT_BG}; "
+                     f"color: {HIGHLIGHT_FG};")
     # WCAG relative luminance threshold: white below it, black above it.
     # white  >= 4.5:1 while L <= 0.1833; black >= 4.5:1 while L >= 0.175 —
     # 0.179 sits between, so both candidates always reach the goal.
@@ -523,8 +612,33 @@ class _BrowserCellDelegate(QStyledItemDelegate):
         text = index.data(Qt.ItemDataRole.DisplayRole)
         editor = _ROCellEditor("" if text is None else str(text), parent)
         editor.setPlainText("" if text is None else str(text))
+        # BATCH TM6.1, задача 1.3: подсветка найденного ВНУТРИ редактора —
+        # то же сопоставление и те же цвета, что в ячейке (общая функция
+        # highlight_ranges, без копии логики). Позицию курсора по клику
+        # ставит place_editor_cursor_at ПОСЛЕ завершения edit() — см. там.
+        editor.set_highlight_source(self)
         self._active_editor = editor
         return editor
+
+    def place_editor_cursor_at(self, viewport_pos):
+        """BATCH TM6.1, задача 1.1: put the open editor's cursor at the
+        double-click point (F2 opens with the cursor at the text start —
+        no mouse coordinate exists, the pre-TM6.1 behaviour).
+
+        Deferred to AFTER edit() returns on purpose: inside createEditor
+        the editor geometry (and therefore its word-wrap layout) is not
+        final yet, and cursorForPosition maps against the unwrapped
+        document — a mid-document point clamps to the document end
+        (measured: pos 1008 instead of ~509)."""
+        editor = self._active_editor
+        if editor is None:
+            return
+        try:
+            local = viewport_pos - editor.geometry().topLeft()
+            editor.setTextCursor(editor.cursorForPosition(local))
+        except RuntimeError:
+            # C++ side already destroyed (focus loss closed the editor).
+            pass
 
     def setEditorData(self, editor, index):
         # The text was loaded in createEditor from the plain DisplayRole;
@@ -604,6 +718,16 @@ class _BrowserCellDelegate(QStyledItemDelegate):
         else:
             pattern = re.compile(re.escape(term), re.IGNORECASE)
         return [(m.start(), m.end()) for m in pattern.finditer(text)]
+
+    def highlight_ranges(self, text: str):
+        """Ranges of the APPLIED filter in ``text`` — the single matching
+        implementation shared by the cell painting (_build_html) and the
+        read-only cell editor extraSelections (BATCH TM6.1, задача 1.3).
+        ``_enabled`` mirrors the «Search in» mode of THIS column, exactly
+        like the cell highlighting."""
+        if not self._term or not self._enabled:
+            return []
+        return self.match_ranges(text, self._term, self._whole_words)
 
     def _build_html(self, text: str) -> str:
         """Escape the whole text and wrap the matched ranges in a span."""
@@ -794,6 +918,10 @@ class _BrowserTable(QTableWidget):
     # задача A1); set by create_browser_tab after the delegates are built.
     _editor_delegates = ()
 
+    # BATCH TM6.1, задача 1.1: viewport coordinate of the double-click
+    # being processed (see mouseDoubleClickEvent); None outside the event.
+    _dblclick_pos = None
+
     def keyPressEvent(self, event):
         if event.key() == Qt.Key.Key_Delete and self.selectedIndexes():
             self.delete_requested.emit()
@@ -808,6 +936,21 @@ class _BrowserTable(QTableWidget):
                 event.accept()
                 return
         super().keyPressEvent(event)
+
+    def mouseDoubleClickEvent(self, event):
+        # BATCH TM6.1, задача 1.1: remember WHERE the user double-clicked;
+        # the delegate's createEditor runs inside the super() handling
+        # (edit(DoubleClicked) → openEditor). AFTER super() the editor has
+        # its final geometry and wrap layout, so the cursor is placed at
+        # the click point here (inside createEditor it would clamp to the
+        # document end — measured). F2 opens without a coordinate: the
+        # cursor stays at the text start (pre-TM6.1 behaviour).
+        self._dblclick_pos = event.position().toPoint()
+        super().mouseDoubleClickEvent(event)
+        pos, self._dblclick_pos = self._dblclick_pos, None
+        if pos is not None:
+            for delegate in self._editor_delegates:
+                delegate.place_editor_cursor_at(pos)
 
     def showEvent(self, event):
         super().showEvent(event)
