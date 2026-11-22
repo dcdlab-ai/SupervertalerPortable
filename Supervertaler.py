@@ -28188,10 +28188,15 @@ class SupervertalerQt(QMainWindow):
         else:
             self.log(f"⚠️ Cannot save to TM: TM metadata manager not available!")
 
-        # If no TMs have Write enabled, skip saving
+        # If no TM is writable for this project, skip saving.
+        # BATCH TM7.0: get_writable_tm_ids() requires BOTH flags — Read
+        # active for this project (tm_activation) AND the global Write flag
+        # (read_only=0). The old message blamed only Write, which misled the
+        # user whenever the real cause was Read being off.
         if not tm_ids:
-            self.log("⚠️ No TMs with Write enabled - segment not saved to TM.")
-            self.log(f"   - To fix: Go to Resources > Translation Memories > TM List and enable the Write checkbox")
+            self.log("⚠️ No writable TM for this project - segment not saved to TM.")
+            self.log("   - A TM needs BOTH: Read active for this project AND Write enabled"
+                     " (Resources > Translation Memories > TM List).")
             return
 
         # Check TM save mode: 'latest' = overwrite, 'all' = keep all variants
