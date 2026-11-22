@@ -18290,7 +18290,23 @@ class SupervertalerQt(QMainWindow):
                 # Auto-activate for current project (or global=0 if no project loaded)
                 if project_id is not None:
                     tm_metadata_mgr.activate_tm(result, project_id)
-                
+
+                # BATCH TM7.0: refresh the project's active-TM snapshot and
+                # invalidate the match caches right after the auto-activation —
+                # the same mechanism the TMX-import path got in BATCH TM5
+                # (fix E). "+ Create New TM" skipped both, so the instant
+                # exact-match path did not see the new TM until the next Read
+                # toggle or project save.
+                if project_id:
+                    if not self.current_project.tm_settings:
+                        self.current_project.tm_settings = {}
+                    self.current_project.tm_settings['activated_tm_ids'] = \
+                        tm_metadata_mgr.get_active_tm_ids(project_id)
+                    try:
+                        self.invalidate_translation_cache(smart_invalidation=False)
+                    except Exception:
+                        pass
+
                 QMessageBox.information(self, "Success", f"Translation Memory '{name}' created successfully!")
                 refresh_callback()
             else:
