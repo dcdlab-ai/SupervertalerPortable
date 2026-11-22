@@ -11041,6 +11041,18 @@ class SupervertalerQt(QMainWindow):
                         tm_metadata_mgr.deactivate_tm(tm_id, curr_proj_id)
             except Exception as e:
                 self.log(f"⚠️ Bulk TM Read toggle failed mid-way: {e}")
+            # BATCH TM7.0: keep the project's active-TM snapshot
+            # (tm_settings['activated_tm_ids'], read by the instant exact-match
+            # path, F5 and the Ctrl+Enter prefetch) in sync with the DB
+            # activation. The per-row Read toggle already does this (see
+            # on_read_toggle); the bulk path skipped it, so matches from a
+            # freshly ticked "Select All Read" did not appear until the next
+            # per-row toggle or project save.
+            if curr_proj_id:
+                if not self.current_project.tm_settings:
+                    self.current_project.tm_settings = {}
+                self.current_project.tm_settings['activated_tm_ids'] = \
+                    tm_metadata_mgr.get_active_tm_ids(curr_proj_id)
             try:
                 self.invalidate_translation_cache(smart_invalidation=False)
             except Exception:
