@@ -1,6 +1,13 @@
 """
 BATCH TM7.0 recon (task 0.1/0.2) — TM<->project link at the DB level, no Qt.
 
+NOTE (BATCH TM7.1): unit-level probe — it exercises the TMMetadataManager /
+DatabaseManager API directly, NOT the UI. Conclusions that depend on UI wiring
+(e.g. "a new project starts clean") were NOT derived from this script's
+activation matrix alone; see tm71_recon_realpath.py for the real-path evidence
+(the Project -> New Project dialog inherits the TM state; only the Import paths
+deactivate resources).
+
 Verifies, on an isolated profile with a real DatabaseManager:
   1. Schema: translation_memories columns (is_project_tm / read_only /
      project_id / superlookup_enabled / bridged_to_trados) and

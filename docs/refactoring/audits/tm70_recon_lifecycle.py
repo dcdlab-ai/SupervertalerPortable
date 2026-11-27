@@ -1,6 +1,15 @@
 """
 BATCH TM7.0 recon (task 0.3/0.4/0.8) — TM<->project lifecycle on the live app.
 
+IMPORTANT (BATCH TM7.1 correction): this script is PARTLY unit-level. Scenario
+«а» calls `_deactivate_all_resources_for_new_project()` DIRECTLY — that is the
+Import-paths routine (import_simple_txt / import_docx_from_path /
+_import_multifile_project); the REAL Project -> New Project dialog does NOT call
+it (measured in tm71_recon_realpath: a new project simply inherits the global
+TM state). The lifecycle probe below therefore documents the Import-path
+behaviour, NOT the New Project one. Scenarios в-и drive real handlers
+(load_project / save_project_to_file / bulk-toggle widgets / confirm handler).
+
 Offscreen, isolated SUPERVERTALER_DATA_ROOT, real SupervertalerQt. Two modes:
 
   TM70_MODE=main     (default) — scenarios а/в/г/е/ж/з/и + before-evidence for
