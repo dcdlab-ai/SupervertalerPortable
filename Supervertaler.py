@@ -28152,7 +28152,7 @@ class SupervertalerQt(QMainWindow):
                     source: исходный текст
                     target: перевод"""
         if not self.current_project:
-            return
+            return 0
 
         # v1.10.143: keep the untransformed source so we can do a targeted
         # match-cache invalidation below (segment.source is stored untransformed).
@@ -28169,7 +28169,7 @@ class SupervertalerQt(QMainWindow):
             target, _ = strip_outer_wrapping_tags(target)
 
         if not hasattr(self.current_project, 'source_lang') or not hasattr(self.current_project, 'target_lang'):
-            return
+            return 0
 
         # Get WRITABLE TM IDs for this project (Write checkbox enabled)
         tm_ids = []
@@ -28197,7 +28197,7 @@ class SupervertalerQt(QMainWindow):
             self.log("⚠️ No writable TM for this project - segment not saved to TM.")
             self.log("   - A TM needs BOTH: Read active for this project AND Write enabled"
                      " (Resources > Translation Memories > TM List).")
-            return
+            return 0
 
         # Check TM save mode: 'latest' = overwrite, 'all' = keep all variants
         overwrite_mode = getattr(self, 'tm_save_mode', 'latest') == 'latest'
@@ -28249,6 +28249,11 @@ class SupervertalerQt(QMainWindow):
                         )
             except Exception as _inv_exc:
                 self.log(f"⚠️ Match-cache invalidation skipped: {_inv_exc}")
+
+        # BATCH TM7.1: report how many TMs actually received the segment so
+        # callers can keep their own counters truthful (0 when nothing was
+        # writable; see confirm_selected_segments).
+        return saved_count
     
     def invalidate_translation_cache(self, smart_invalidation=True):
         """Инвалидирует кэш предзагрузки при обновлении ТМ/терминологии.
@@ -37294,7 +37299,7 @@ class SupervertalerQt(QMainWindow):
                         на уже подтверждённом сегменте). По умолчанию True — все
                         прежние вызовы ведут себя как раньше."""
         if not self.current_project or row >= len(self.current_project.segments):
-            return
+            return 0
         segment = self.current_project.segments[row]
         old_status = segment.status
         old_target = segment.target
@@ -37311,9 +37316,13 @@ class SupervertalerQt(QMainWindow):
         if (save_to_tm and not find_replace_active
                 and status == 'confirmed' and segment.target.strip()):
             try:
-                self.save_segment_to_activated_tms(segment.source, segment.target)
+                # BATCH TM7.1: return the number of TMs the implicit save
+                # actually reached (0 = none writable) so confirmation
+                # counters can stay truthful.
+                return self.save_segment_to_activated_tms(segment.source, segment.target) or 0
             except Exception as e:
                 self.log(f"Warning: Could not save to TM: {e}")
+        return 0
     
     def on_cell_changed(self, item: QTableWidgetItem):
         """Обрабатывает изменения содержимого ячеек — теперь в основном для элементов-заполнителей."""
@@ -47223,18 +47232,19 @@ class SupervertalerQt(QMainWindow):
             segment.status = 'confirmed'
             confirmed_count += 1
             
-            # Update grid status icon
+            # Update grid status icon. The implicit TM save happens inside
+            # update_status_icon() (guard: status == 'confirmed' and
+            # non-empty target; Batch T2 removed the explicit duplicate
+            # save_segment_to_activated_tms() call that wrote every segment
+            # twice). BATCH TM7.1: it now RETURNS the number of TMs the save
+            # actually reached — the old counter added 1 for every non-empty
+            # target, so the summary claimed "saved 1 to TM" even when no TM
+            # was writable and nothing was written.
+            saved_now = 0
             row = self._find_row_for_segment(segment.id)
             if row >= 0:
-                self.update_status_icon(row, 'confirmed')
-
-            # TM save happens implicitly inside update_status_icon() above
-            # (guard: status == 'confirmed' and non-empty target). Batch T2
-            # removed the explicit duplicate save_segment_to_activated_tms()
-            # call here — with both calls the segment was written to the TM
-            # twice per confirmation. The counter keeps the "saved N to TM"
-            # log accurate; the condition matches the implicit-save guard.
-            if segment.target and segment.target.strip():
+                saved_now = self.update_status_icon(row, 'confirmed') or 0
+            if saved_now:
                 tm_saved_count += 1
 
         if confirmed_count > 0:
