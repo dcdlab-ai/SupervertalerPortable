@@ -28196,7 +28196,7 @@ class SupervertalerQt(QMainWindow):
         if not tm_ids:
             self.log("⚠️ No writable TM for this project - segment not saved to TM.")
             self.log("   - A TM needs BOTH: Read active for this project AND Write enabled"
-                     " (Resources > Translation Memories > TM List).")
+                     " (TMs tab, Read and Write columns).")
             return 0
 
         # Check TM save mode: 'latest' = overwrite, 'all' = keep all variants
