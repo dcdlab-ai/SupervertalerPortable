@@ -413,23 +413,58 @@ class _ROCellEditor(QPlainTextEdit):
         # Дефолтный Windows-синий #0078d7 с белым текстом даёт 4.4997:1
         # (замер tm6-сьюта) — на волосок ниже WCAG AA. Темы приложения не
         # задают QPlainTextEdit::selection в QSS — выделение рендерится из
-        # палитры, поэтому правим ПАЛИТРУ редактора: сдвигаем светлоту
-        # выделения (сохраняя белый текст и вид платформы) до достижения
-        # 4.5:1. Локально для этого редактора, глобальную палитру не трогаем.
+        # палитры, поэтому правим ПАЛИТРУ редактора.
+        # BATCH TM7.2, часть 0: цвет ТЕКСТА выделения задаётся ЯВНО. Прежняя
+        # версия доверяла палитре HighlightedText: она сдвигала светлоту
+        # фона Highlight до 4.5:1 с тем цветом, что палитра СООБЩАЛА, а
+        # отрисованный текст мог отойти от палитры (инцидент 27.11.2026:
+        # фон затемнён «под белый» #006dc3, реально нарисован чёрный —
+        # 3.98:1, tm6 A20 63/65 на нетронутом дереве TM7.0/7.1; источник —
+        # системная палитра Windows между прогонами, не код).
+        # Устойчивость: после сдвига светлости выбираем текст выделения
+        # сами — белый или чёрный по лучшему контрасту к ФИНАЛЬНОМУ фону —
+        # и доставляем его ДВУМЯ путями: в палитру (Highlight и
+        # HighlightedText обеих групп) и в per-widget QSS-правило
+        # ::selection — QSS единственный канал, который ДОКУМЕНТИРОВАННО
+        # доходит до отрисовки даже когда системный стиль рисует выделение
+        # мимо палитры (замер probe: QSS selection-color меняет глифы,
+        # палитра HighlightedText — не всегда).
         pal = self.palette()
         hl = pal.color(QPalette.ColorGroup.Active, QPalette.ColorRole.Highlight)
-        hlt = pal.color(QPalette.ColorGroup.Active,
-                        QPalette.ColorRole.HighlightedText)
+        hl = QColor(hl)
+        # Adjust the highlight lightness until EITHER candidate text colour
+        # (white/black) reaches 4.5:1 — white passes at L <= 0.1833, black
+        # at L >= 0.175 (TM3.1 threshold notes), so 24 steps of 10 % darker
+        # always land one of the candidates past the goal.
         for _ in range(24):
             l_hl = _wcag_luminance(hl)
-            l_hlt = _wcag_luminance(hlt)
-            lo, hi = sorted((l_hl, l_hlt))
-            if (hi + 0.05) / (lo + 0.05) >= 4.5:
+            c_white = (1.0 + 0.05) / (l_hl + 0.05)
+            c_black = (l_hl + 0.05) / 0.05
+            if c_white >= 4.5 or c_black >= 4.5:
                 break
-            hl = (hl.darker(110) if l_hlt > l_hl else hl.lighter(110))
+            hl = hl.darker(110)
+        # Explicit text: the candidate with the better contrast to the FINAL
+        # highlight background.
+        l_hl = _wcag_luminance(hl)
+        chosen = (QColor("#FFFFFF")
+                  if (1.0 + 0.05) / (l_hl + 0.05)
+                  >= (l_hl + 0.05) / 0.05
+                  else QColor("#000000"))
         pal.setColor(QPalette.ColorGroup.Active, QPalette.ColorRole.Highlight, hl)
         pal.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Highlight, hl)
+        pal.setColor(QPalette.ColorGroup.Active,
+                     QPalette.ColorRole.HighlightedText, chosen)
+        pal.setColor(QPalette.ColorGroup.Inactive,
+                     QPalette.ColorRole.HighlightedText, chosen)
         self.setPalette(pal)
+        # The render-level channel: a per-widget ::selection rule with the
+        # same measured pair (setPalette alone was the pre-TM7.2 failure
+        # mode). Document margins/behaviour are NOT restated here — the
+        # theme's own QPlainTextEdit rules (font size, colours) must keep
+        # applying, so the rule is scoped to ::selection only.
+        self.setStyleSheet(
+            f"QPlainTextEdit::selection "
+            f"{{ background-color: {hl.name()}; color: {chosen.name()}; }}")
         # BATCH TM6.1, задачи 1.1/1.2: мигающий курсор. Нативный курсор
         # read-only QPlainTextEdit ВИДЕН, но СТАТИЧЕН (recon TM6.1: колонка
         # курсора пиксельно одинакова в двух моментах полупериода мигания;
