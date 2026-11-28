@@ -7827,6 +7827,18 @@ class SupervertalerQt(QMainWindow):
         project_info_action.triggered.connect(self.show_project_info_dialog)
         file_menu.addAction(project_info_action)
 
+        # BATCH TM7.2: TM set of the OPEN project (edit mode of the same
+        # dialog every project-creation path shows). Disabled until a
+        # project is loaded.
+        project_tm_action = QAction(self.tr("📁 Project &Translation Memories..."), self)
+        project_tm_action.setToolTip(self.tr(
+            "Choose which translation memories this project reads "
+            "(Read), create a new TM for it, or use none"))
+        project_tm_action.triggered.connect(
+            lambda: self._show_project_tm_dialog(create_mode=False))
+        file_menu.addAction(project_tm_action)
+        self._project_tm_menu_action = project_tm_action
+
         file_menu.addSeparator()
 
         exit_action = QAction(self.tr("E&xit"), self)
@@ -26157,7 +26169,13 @@ class SupervertalerQt(QMainWindow):
         self._refresh_proofreading_comments_list()
         
         self.log(f"Created new project: {project_name} ({source_lang} → {target_lang})")
-        
+
+        # BATCH TM7.2: TM choice for the new project — the single entry
+        # point shared by every project-creation path. New Project used to
+        # inherit the previous project's TM state as-is; now the user
+        # picks explicitly (create new / use existing / none).
+        self._show_project_tm_dialog(create_mode=True)
+
         # Prompt to save
         if self.current_project.segments:
             reply = QMessageBox.question(
@@ -29653,8 +29671,12 @@ class SupervertalerQt(QMainWindow):
 
             # Only deactivate resources for truly NEW projects (not re-imports)
             if not reimport_mode:
-                # Ensure new project starts with clean slate (no TMs/glossaries selected)
-                self._deactivate_all_resources_for_new_project()
+                # BATCH TM7.2: the TM choice now comes from the project TM
+                # dialog (per-project Read selection; global Write flags
+                # are NOT touched — the old global set_read_only(True) here
+                # was the bug). Termbase clean-slate stays as it was.
+                self._deactivate_all_termbases_for_new_project()
+                self._show_project_tm_dialog(create_mode=True)
 
             # Auto-resize rows for better initial display
             self.auto_resize_rows()
@@ -29972,7 +29994,10 @@ class SupervertalerQt(QMainWindow):
 
             # Only deactivate resources for truly NEW projects (not re-imports)
             if not reimport_mode:
-                self._deactivate_all_resources_for_new_project()
+                # BATCH TM7.2: TM choice = project TM dialog (no global
+                # Write flip); termbase clean-slate unchanged.
+                self._deactivate_all_termbases_for_new_project()
+                self._show_project_tm_dialog(create_mode=True)
 
             # Initialize spellcheck for target language
             self._initialize_spellcheck_for_target_language(target_lang)
@@ -31369,7 +31394,10 @@ class SupervertalerQt(QMainWindow):
         # Initialize TM and clear stale resources from previous project
         self.initialize_tm_database()
         self._clear_caches_after_import()
-        self._deactivate_all_resources_for_new_project()
+        # BATCH TM7.2: TM choice = project TM dialog (no global Write
+        # flip); termbase clean-slate unchanged.
+        self._deactivate_all_termbases_for_new_project()
+        self._show_project_tm_dialog(create_mode=True)
 
         # Update UI
         self.update_window_title()
@@ -40564,28 +40592,26 @@ class SupervertalerQt(QMainWindow):
             self.translation_matches_cache.clear()
         self.termbase_cache.clear()
 
-    def _deactivate_all_resources_for_new_project(self):
-        """Гарантирует, что новые проекты стартуют с чистого листа — ни одной
-                выбранной ТМ или терминологии.
-        
-                Вызывается при импорте нового документа для создания свежего
-                проекта. По задумке пользователи должны явно выбирать, какие ТМ
-                и глоссарии использовать для каждого проекта, а не наследовать
-                выборы от предыдущей работы."""
+    def _deactivate_all_termbases_for_new_project(self):
+        """Termbase half of the old project-creation reset (BATCH TM7.2).
+
+        BATCH TM7.2: the TM half was REMOVED from this reset — the TM
+        choice now comes from the «Translation Memories for this project»
+        dialog via apply_project_tm_choice(), per project. The old reset
+        also flipped the GLOBAL Write flag off for every TM
+        (set_read_only(..., True)), which silently broke writing in other
+        projects — that bug is gone with the TM half.
+
+        Termbases keep the previous clean-slate behavior: all deactivated
+        for this project AND globally set read-only. Only called on the
+        Import paths (DOCX / TXT-MD / multi-file); New Project never
+        called the old combined reset."""
         if not self.current_project or not hasattr(self.current_project, 'id'):
             return
 
         project_id = self.current_project.id
         if not project_id:
             return
-
-        # Deactivate all TMs for this project (clean slate: Read OFF + Write OFF)
-        if hasattr(self, 'tm_metadata_mgr') and self.tm_metadata_mgr:
-            all_tms = self.tm_metadata_mgr.get_all_tms()
-            if all_tms:
-                for tm in all_tms:
-                    self.tm_metadata_mgr.deactivate_tm(tm['id'], project_id)
-                    self.tm_metadata_mgr.set_read_only(tm['id'], True)  # Write OFF
 
         # Deactivate all termbases for this project (clean slate: Read OFF + Write OFF)
         if hasattr(self, 'termbase_mgr') and self.termbase_mgr:
@@ -40599,11 +40625,173 @@ class SupervertalerQt(QMainWindow):
         # along with the standalone Non-Translatables tab – NTs now live
         # on termbase entries and follow the termbase activation state.
 
-        # Refresh TM and termbase UI to reflect the deactivations
-        if hasattr(self, 'tm_tab_refresh_callback') and self.tm_tab_refresh_callback:
-            self.tm_tab_refresh_callback()
+        # Refresh termbase UI to reflect the deactivations
         if hasattr(self, 'termbase_tab_refresh_callback') and self.termbase_tab_refresh_callback:
             self.termbase_tab_refresh_callback()
+
+    def apply_project_tm_choice(self, project, choice):
+        """BATCH TM7.2: apply the «Translation Memories for this project»
+        dialog choice — ONE place for every project-creation path and the
+        Project-menu edit mode.
+
+        Args:
+            project: the (just created or open) Project object.
+            choice: dict from ProjectTMDialog:
+                mode: 'create' | 'existing' | 'none'
+                new_tm_name: str (mode == 'create')
+                selected_slugs: list[str] (mode == 'existing')
+
+        Semantics (решения координатора):
+          - every TM NOT selected gets an EXPLICIT is_active=0 record for
+            this project_id (the TM-selection principle: a project reads
+            exactly the chosen set, other projects are untouched);
+          - selected / newly created TMs get is_active=1;
+          - the project's snapshot tm_settings['activated_tm_ids'] is
+            refreshed from get_active_tm_ids (TM7.0 C2 wiring) and the
+            match caches are invalidated (TM5-E wiring);
+          - GLOBAL Write flags (translation_memories.read_only) are never
+            touched here — that side effect of the old Import-path reset
+            was the bug this method replaces.
+        Returns the number of TMs active for the project afterwards, or
+        None when the project/project_id is unusable.
+        """
+        if project is None or not getattr(project, 'id', None):
+            return None
+        project_id = project.id
+        mgr = self.tm_metadata_mgr
+        if not mgr:
+            return None
+
+        mode = choice.get('mode', 'none')
+        new_tm = None
+
+        if mode == 'create':
+            name = (choice.get('new_tm_name') or '').strip()
+            if not name:
+                name = getattr(project, 'name', '') or 'Project TM'
+            # Languages = the project pair, base codes (TM6 helper), shown
+            # read-only in the dialog and never edited by text here.
+            from modules.language_codes import base_code
+            src = base_code(getattr(project, 'source_lang', '') or '')
+            tgt = base_code(getattr(project, 'target_lang', '') or '')
+            db_id = mgr.create_tm(
+                name=name,
+                tm_id=self._slugify_tm_name(name) or 'project_tm',
+                source_lang=src or None,
+                target_lang=tgt or None,
+                description=f"Created for project '{getattr(project, 'name', '')}'",
+            )
+            if db_id:
+                created = mgr.get_tm(db_id) or {}
+                new_tm = {'name': created.get('name', name),
+                          'tm_id': created.get('tm_id', '')}
+                # Read + Write for the new TM — same as "+ Create New TM":
+                # create_tm defaults read_only=False (Write ON), so only the
+                # activation (Read) is needed here.
+                mgr.activate_tm(db_id, project_id)
+                self.log(f"✓ Project TM created: '{new_tm['name']}' "
+                         f"(tm_id: {new_tm['tm_id']}, Read+Write on)")
+
+        # Read selection: 'create' → just the new TM; 'existing' → the
+        # ticked set; 'none' → empty.
+        if mode == 'create' and new_tm:
+            selected = [new_tm['tm_id']]
+        elif mode == 'existing':
+            selected = list(choice.get('selected_slugs') or [])
+        else:
+            selected = []
+
+        all_tms = mgr.get_all_tms()
+        selected_set = set(selected)
+        for tm in all_tms:
+            if tm['tm_id'] in selected_set:
+                mgr.activate_tm(tm['id'], project_id)
+            else:
+                # Explicit 0-record for THIS project — suppresses the
+                # global (project_id=0) fallback without touching other
+                # projects.
+                mgr.deactivate_tm(tm['id'], project_id)
+
+        # Snapshot + cache wiring (same as TM7.0 C2 / TM5-E / on_read_toggle).
+        if not getattr(project, 'tm_settings', None):
+            project.tm_settings = {}
+        project.tm_settings['activated_tm_ids'] = mgr.get_active_tm_ids(project_id)
+        try:
+            self.invalidate_translation_cache(smart_invalidation=False)
+        except Exception:
+            pass
+        # TM tab list shows the fresh Read/Write state.
+        try:
+            if self.tm_tab_refresh_callback:
+                self.tm_tab_refresh_callback()
+        except Exception:
+            pass
+
+        active_ids = mgr.get_active_tm_ids(project_id)
+        new_note = f" (new TM '{new_tm['name']}')" if new_tm else ""
+        self.log(f"Project TMs: {len(active_ids)} active{new_note}")
+        return len(active_ids)
+
+    def _slugify_tm_name(self, name):
+        """TM id slug from a display name (BATCH TM7.2) — the same rule the
+        «+ Create New TM» dialog uses for its auto-generated id (lowercase,
+        spaces/hyphens → underscores, alphanumerics only)."""
+        slug = (name or '').strip().lower().replace(' ', '_').replace('-', '_')
+        return ''.join(c for c in slug if c.isalnum() or c == '_')
+
+    def _show_project_tm_dialog(self, create_mode=True):
+        """Show «Translation Memories for this project» and apply the result
+        (BATCH TM7.2). create_mode=True right after a project was created
+        (Cancel then acts as «No TM» + a log line); create_mode=False is the
+        Project-menu edit mode for the OPEN project (Cancel changes
+        nothing). Returns True when a choice was applied."""
+        project = getattr(self, 'current_project', None)
+        if project is None or not getattr(self, 'tm_metadata_mgr', None):
+            return False
+
+        from modules.project_tm_dialog import ProjectTMDialog
+        from modules.language_codes import base_code
+
+        tms = self.tm_metadata_mgr.get_all_tms()
+        project_id = project.id
+        # In creation mode the project has NO explicit tm_activation rows
+        # yet, so get_active_tm_ids() would fall back to the GLOBAL
+        # (project_id=0) activations — pre-ticking every globally active TM
+        # in a dialog that is supposed to define the set explicitly. The
+        # pre-tick must reflect ONLY explicit records for this project
+        # (edit mode: the real per-project Read state).
+        active_slugs = []
+        try:
+            if not create_mode:
+                active_slugs = self.tm_metadata_mgr.get_active_tm_ids(project_id)
+        except Exception:
+            active_slugs = []
+
+        pair = (base_code(getattr(project, 'source_lang', '') or ''),
+                base_code(getattr(project, 'target_lang', '') or ''))
+
+        dialog = ProjectTMDialog(
+            self, tms, getattr(project, 'name', ''), pair,
+            active_slugs=active_slugs, create_mode=create_mode)
+        result = dialog.exec()
+
+        if result != QDialog.DialogCode.Accepted:
+            if create_mode:
+                # Cancel at creation time = explicit "No TM for this
+                # project" (predictable clean slate, logged).
+                self.apply_project_tm_choice(project, {'mode': 'none'})
+                self.log("Project TMs: none (dialog cancelled after "
+                         "project creation)")
+            return False
+
+        mode = dialog.mode()
+        choice = {'mode': mode}
+        if mode == 'create':
+            choice['new_tm_name'] = dialog.new_tm_name()
+        elif mode == 'existing':
+            choice['selected_slugs'] = dialog.selected_slugs()
+        self.apply_project_tm_choice(project, choice)
+        return True
 
     def search_and_display_tm_matches(self, source_text: str):
         """Ищет по ТМ и терминологиям и показывает совпадения с визуальным
@@ -47758,6 +47946,11 @@ class SupervertalerQt(QMainWindow):
             if self.project_modified:
                 title += " *"
         self.setWindowTitle(title)
+        # BATCH TM7.2: «Project Translation Memories...» requires an open
+        # project (it edits THAT project's TM set).
+        action = getattr(self, '_project_tm_menu_action', None)
+        if action is not None:
+            action.setEnabled(self.current_project is not None)
     
     def log(self, message: str):
         """Пишет сообщение в строку состояния и журнал сессии (потокобезопасно)."""

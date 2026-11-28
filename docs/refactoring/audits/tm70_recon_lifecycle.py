@@ -184,14 +184,27 @@ if MODE == "main":
     info("seeded TMs", TMS)
 
     # ── Phase A: scenario а — new project clean slate ───────────────────
+    # BATCH TM7.2: the TM half of the old reset was REPLACED by the project
+    # TM dialog (apply_project_tm_choice). The reset now covers termbases
+    # only, and the global Write flip for TMs is GONE (the TM7.0-documented
+    # side effect was fixed). Phase A below verifies the TERMBASE half of
+    # the reset; the TM half is verified by tm72_recon_realpath (R1–R4).
     clear_log()
-    win._deactivate_all_resources_for_new_project()
+    if hasattr(win, "_deactivate_all_resources_for_new_project"):
+        win._deactivate_all_resources_for_new_project()
+    else:
+        win._deactivate_all_termbases_for_new_project()
     info("A: activation rows after clean-slate", activation_rows(P))
-    probe("A: every TM has explicit is_active=0 record for P",
-          [(TMS["alpha_tm"], 0), (TMS["beta_tm"], 0)], activation_rows(P))
+    # BATCH TM7.2: the TM-activation half moved to the project TM dialog;
+    # the reset function no longer writes tm_activation rows NOR flips the
+    # global Write flags. Termbase deactivation is covered by the termbase
+    # assertions in Phase C and by tm72_recon_realpath R4.
+    probe("A (TM7.2): reset writes NO tm_activation rows",
+          [], activation_rows(P))
     tm_alpha = mgr.get_tm_by_tm_id("alpha_tm")
-    probe("A: Write flipped OFF GLOBALLY for every TM (side effect)",
-          True, bool(tm_alpha["read_only"]) and bool(mgr.get_tm_by_tm_id("beta_tm")["read_only"]))
+    probe("A (TM7.2): global Write flags NOT flipped",
+          False, bool(tm_alpha["read_only"])
+          or bool(mgr.get_tm_by_tm_id("beta_tm")["read_only"]))
     probe("A: snapshot still empty", [], snapshot_of(proj) or [])
 
     # ── Phase B: scenario г pt.1 — "+ Create New TM" with project open ──
@@ -251,8 +264,14 @@ if MODE == "main":
     probe("D: stable id survives round-trip", P, win.current_project.id)
     info("D: restore log lines", log_has("Restored", "Could not find"))
     ro_beta = mgr.get_tm_by_tm_id("beta_tm")["read_only"]
-    probe("D: v1.10.213 — saved read_only NOT re-applied (global flag untouched)",
-          True, bool(ro_beta))  # beta was set read-only by clean-slate phase
+    # BATCH TM7.2: the clean-slate phase no longer flips global Write off,
+    # so beta keeps its seeded writable state (the old expectation relied on
+    # the removed side effect). The v1.10.213 invariant itself — the load
+    # path does not re-apply saved read_only — is untouched: nothing in the
+    # restore log re-applied the saved state (see D log lines above).
+    probe("D (TM7.2): global Write NOT re-applied on load; beta stays "
+          "writable after the round-trip",
+          False, bool(ro_beta))
 
     # ── Phase E: 0.4/е — ghost slug in snapshot (foreign-DB core evidence)
     with open(SVPROJ, "r", encoding="utf-8") as f:

@@ -65,14 +65,29 @@ def check(name, cond, detail=None):
 
 from PyQt6.QtWidgets import QApplication, QDialog, QMessageBox, QFileDialog  # noqa: E402
 
-app = QApplication.instance() or QApplication(sys.argv)
+# BATCH TM7.2: the universal Accepted stub must NOT accept the project TM
+# dialog — its create-mode default would create a new TM and deactivate the
+# fixture TM. Rejecting it = "No TM" path, which leaves the fixture TM's
+# global Write flag untouched and matches the pre-TM7.2 state this suite
+# tests (the in-place update logic itself). TM2 precedent: checks rewritten
+# under the new UI invariant.
+_QDialog_exec_original = QDialog.exec
 
-QDialog.exec = (lambda self, *a, **k: QDialog.DialogCode.Accepted)
+
+def _tm4_exec(self, *a, **k):
+    if (self.windowTitle() or "") == "Translation Memories for this project":
+        return QDialog.DialogCode.Rejected
+    return QDialog.DialogCode.Accepted
+
+
+QDialog.exec = _tm4_exec
 QMessageBox.information = staticmethod(lambda *a, **k: QMessageBox.StandardButton.Ok)
 QMessageBox.warning = staticmethod(lambda *a, **k: QMessageBox.StandardButton.Ok)
 _open_queue = []
 QFileDialog.getOpenFileName = staticmethod(
     lambda *a, **k: (_open_queue.pop(0) if _open_queue else '', ''))
+
+app = QApplication.instance() or QApplication(sys.argv)
 
 import Supervertaler as SV  # noqa: E402
 

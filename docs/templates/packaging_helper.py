@@ -320,6 +320,9 @@ def cmd_importsmoke() -> int:
         # Batch TBL1.2: чистый построитель сегментов txt/md-импорта
         # (без Qt; импортирует modules.models и modules.md_table_cells)
         "modules.simple_import_builder",
+        # Batch TM7.2: диалог «Translation Memories for this project»
+        # (PyQt6; единая точка выбора TM при создании проекта)
+        "modules.project_tm_dialog",
     ]
     import importlib
     failed = []
