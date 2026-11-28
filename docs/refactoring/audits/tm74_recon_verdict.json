@@ -1,0 +1,78 @@
+{
+ "batch": "TM7.4",
+ "phase": "recon-before",
+ "code": "HEAD worktree 799863c9 (TM7.3 accepted, before TM7.4 fix)",
+ "passed": 8,
+ "failed": 0,
+ "expected_failures_before": [
+  "R1 BEFORE: label does NOT contain the real name",
+  "R1 BEFORE: label shows the slug-derived text",
+  "R1b BEFORE: db search_all tm_name is slug-derived (not the name)",
+  "R2 BEFORE: label still does NOT contain the NEW name"
+ ],
+ "results": [
+  {
+   "probe": "R1 instant exact match shown",
+   "pass": true,
+   "detail": "True"
+  },
+  {
+   "probe": "R1 BEFORE: label does NOT contain the real name",
+   "pass": true,
+   "detail": "\"<span style='font-size:10px'>muse_glimmer_30b_backup</span> (<span style='font-size:8px'>100%</span>)\""
+  },
+  {
+   "probe": "R1 BEFORE: label shows the slug-derived text",
+   "pass": true,
+   "detail": "\"<span style='font-size:10px'>muse_glimmer_30b_backup</span> (<span style='font-size:8px'>100%</span>)\""
+  },
+  {
+   "probe": "R1b BEFORE: db search_all tm_name is slug-derived (not the name)",
+   "pass": true,
+   "detail": "['muse_glimmer_30b_backup']"
+  },
+  {
+   "probe": "R2 TM List table found",
+   "pass": true,
+   "detail": "True"
+  },
+  {
+   "probe": "R2 rename edit applied",
+   "pass": true,
+   "detail": "True"
+  },
+  {
+   "probe": "R2 rename persisted in DB",
+   "pass": true,
+   "detail": "'muse-glimmer-30b-v2'"
+  },
+  {
+   "probe": "R2 BEFORE: label still does NOT contain the NEW name",
+   "pass": true,
+   "detail": "\"<span style='font-size:10px'>muse_glimmer_30b_backup</span> (<span style='font-size:8px'>100%</span>)\""
+  }
+ ],
+ "facts": {
+  "segments": 1,
+  "tm db id": 1,
+  "tm name row": "muse-glimmer-30b_backup",
+  "tm tm_id row": "muse_glimmer_30b_backup",
+  "activated tm ids": [
+   "muse_glimmer_30b_backup"
+  ],
+  "db row": {
+   "name": "muse-glimmer-30b_backup",
+   "tm_id": "muse_glimmer_30b_backup"
+  },
+  "R1 instant shown": true,
+  "R1 label text": "<span style='font-size:10px'>muse_glimmer_30b_backup</span> (<span style='font-size:8px'>100%</span>)",
+  "R1b search_all tm_name values": [
+   "muse_glimmer_30b_backup"
+  ],
+  "R2 db name after rename": "muse-glimmer-30b-v2",
+  "R2 re-show instant": true,
+  "R2 label text after rename": "<span style='font-size:10px'>muse_glimmer_30b_backup</span> (<span style='font-size:8px'>100%</span>)",
+  "R1_label": "<span style='font-size:10px'>muse_glimmer_30b_backup</span> (<span style='font-size:8px'>100%</span>)",
+  "R2_label_after_rename": "<span style='font-size:10px'>muse_glimmer_30b_backup</span> (<span style='font-size:8px'>100%</span>)"
+ }
+}

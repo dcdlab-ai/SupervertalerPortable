@@ -1,0 +1,14 @@
+{
+ "batch": "TM7.4",
+ "phase": "tests-after",
+ "passed": 30,
+ "failed": 0,
+ "failnames": [],
+ "facts": {
+  "t1_label": "<span style='font-size:10px'>muse-glimmer-30b_backup</span> (<span style='font-size:8px'>100%</span>)",
+  "t2_label": "<span style='font-size:10px'>Память переводов クライアント 2024</span> (<span style='font-size:8px'>100%</span>)",
+  "t3_label_after_rename": "<span style='font-size:10px'>muse-glimmer-30b-v2</span> (<span style='font-size:8px'>100%</span>)",
+  "t4_label_fallback": "<span style='font-size:10px'>ghost_tm_slug</span> (<span style='font-size:8px'>100%</span>)",
+  "t5_label_two_tms": "<span style='font-size:10px'>muse-glimmer-30b-v2</span> (<span style='font-size:8px'>100%</span>)"
+ }
+}
