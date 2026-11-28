@@ -1,6 +1,12 @@
 """
 BATCH TM7.1 recon (task 0.1-0.6) — REAL UI paths, isolated profile.
 
+HISTORICAL BEFORE (pre-TM7.2): this script documents the OLD behaviour
+(New Project inherits TM state, Import flips global Write off, the old
+'Resources >' hint). On the current tree (TM7.2+) expect ~15/25 — the
+failures are the intentionally changed behaviour; the live regression
+checks live in tm71_tests.py (17/17).
+
 Unlike TM7.0's unit-level probes (which called _deactivate_all_resources_for_new_project
 DIRECTLY), this script drives the real handlers:
 

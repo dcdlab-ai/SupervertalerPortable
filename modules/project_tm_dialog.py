@@ -24,10 +24,11 @@ Design constraints (решения координатора, BATCH TM7.2):
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QDialog, QHBoxLayout, QHeaderView,
-    QLabel, QPushButton, QRadioButton, QStackedWidget, QVBoxLayout,
+    QAbstractItemView, QDialog, QHBoxLayout, QHeaderView,
+    QLabel, QPushButton, QStackedWidget, QVBoxLayout,
     QTableWidget, QTableWidgetItem, QLineEdit, QWidget,
 )
+from modules.styled_widgets import CheckmarkCheckBox, CheckmarkRadioButton
 
 
 def _slugify(name: str) -> str:
@@ -68,10 +69,14 @@ class ProjectTMDialog(QDialog):
         layout.addWidget(title)
 
         # --- Mode radios -------------------------------------------------
-        self.rb_create = QRadioButton(
+        # BATCH TM7.3 (задача 1): CheckmarkRadioButton вместо «голых»
+        # QRadioButton — под темой QSS сырой QRadioButton не рисует отметку
+        # выбранного состояния (замер tm73 recon «до»), Checkmark-виджеты
+        # вкладки TMs рисуют зелёную заливку + белую точку/галочку всегда.
+        self.rb_create = CheckmarkRadioButton(
             self.tr("Create a new TM for this project"))
-        self.rb_existing = QRadioButton(self.tr("Use existing TMs"))
-        self.rb_none = QRadioButton(self.tr("No TM for this project"))
+        self.rb_existing = CheckmarkRadioButton(self.tr("Use existing TMs"))
+        self.rb_none = CheckmarkRadioButton(self.tr("No TM for this project"))
 
         layout.addWidget(self.rb_create)
         layout.addWidget(self.rb_existing)
@@ -175,7 +180,10 @@ class ProjectTMDialog(QDialog):
     def _fill_tm_table(self, active_slugs):
         active = set(active_slugs or ())
         for row, tm in enumerate(self._tms):
-            read_cb = QCheckBox()
+            # BATCH TM7.3 (задача 1): CheckmarkCheckBox — тот же вид, что у
+            # галок Read на вкладке TMs (зелёная заливка + белая галочка у
+            # включённых, пустая рамка у выключенных).
+            read_cb = CheckmarkCheckBox()
             read_cb.setChecked(tm['tm_id'] in active)
             self.tm_table.setCellWidget(row, 0, read_cb)
             self.tm_table.setItem(row, 1, QTableWidgetItem(tm['name']))

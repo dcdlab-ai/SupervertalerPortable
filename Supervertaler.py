@@ -7828,8 +7828,9 @@ class SupervertalerQt(QMainWindow):
         file_menu.addAction(project_info_action)
 
         # BATCH TM7.2: TM set of the OPEN project (edit mode of the same
-        # dialog every project-creation path shows). Disabled until a
-        # project is loaded.
+        # dialog every project-creation path shows). BATCH TM7.3 (задача 2):
+        # always ENABLED like «📋 Project Info...» — without a project the
+        # same «No Project» modal is shown (see _show_project_tm_dialog).
         project_tm_action = QAction(self.tr("📁 Project &Translation Memories..."), self)
         project_tm_action.setToolTip(self.tr(
             "Choose which translation memories this project reads "
@@ -7837,7 +7838,6 @@ class SupervertalerQt(QMainWindow):
         project_tm_action.triggered.connect(
             lambda: self._show_project_tm_dialog(create_mode=False))
         file_menu.addAction(project_tm_action)
-        self._project_tm_menu_action = project_tm_action
 
         file_menu.addSeparator()
 
@@ -11132,7 +11132,13 @@ class SupervertalerQt(QMainWindow):
                 is_writable = not tm.get('read_only', True)  # Default to True (read-only) if not set
                 
                 # TM Name (bold if readable)
+                # BATCH TM7.3 (задача 4): the db id rides in UserRole so the
+                # name-keyed lookups (Export/Edit/Delete) can switch to the
+                # immutable identifier — the old next(t for t ... if
+                # t['name'] == cell text) broke as soon as the cell text was
+                # edited in place (double-click edit) or after a rename.
                 name_item = QTableWidgetItem(tm['name'])
+                name_item.setData(Qt.ItemDataRole.UserRole, tm['id'])
                 if is_readable:
                     font = name_item.font()
                     font.setBold(True)
@@ -11368,6 +11374,66 @@ class SupervertalerQt(QMainWindow):
 
         layout.addLayout(button_layout)
 
+        # BATCH TM7.3 (задача 4): in-place rename of the TM Name cell.
+        # The double-click edit was ALWAYS possible (default edit triggers),
+        # but nothing handled itemChanged: the edit lived only in the widget
+        # until the next refresh (symptom: "rename does not survive
+        # restart"), while Export/Edit/Delete looked the TM up by the cell
+        # TEXT and broke on the mismatch ("Could not find selected TM").
+        # Now: validate (empty / case-insensitive duplicate -> revert with
+        # an English log line, no modal), then persist via the existing
+        # update_tm(name=...). The slug (tm_id) never changes; the row is
+        # refreshed from the DB so the displayed name is the stored name.
+        _tm_rename_lock = {'busy': False}
+
+        def _tm_restore_name(item, db_id):
+            tm_row = tm_metadata_mgr.get_tm(db_id)
+            if tm_row:
+                # QTableWidgetItem has no blockSignals — suppress the table's
+                # itemChanged while putting the stored name back.
+                tm_table.blockSignals(True)
+                try:
+                    item.setText(tm_row['name'])
+                finally:
+                    tm_table.blockSignals(False)
+
+        def on_tm_name_changed(item):
+            if _tm_rename_lock['busy'] or item.column() != 0:
+                return
+            db_id = item.data(Qt.ItemDataRole.UserRole)
+            if db_id is None:
+                return
+            new_name = item.text().strip()
+            tm_row = tm_metadata_mgr.get_tm(db_id)
+            if tm_row is None:
+                return
+            old_name = tm_row['name'] or ''
+            if new_name == old_name:
+                return
+            if not new_name:
+                _tm_rename_lock['busy'] = True
+                _tm_restore_name(item, db_id)
+                _tm_rename_lock['busy'] = False
+                self.log(f"⚠️ TM rename cancelled: the name cannot be empty "
+                         f"(kept '{old_name}')")
+                return
+            duplicate = next((t for t in (tm_metadata_mgr.get_all_tms() or [])
+                              if t['id'] != db_id
+                              and (t.get('name') or '').strip().lower() == new_name.lower()),
+                             None)
+            if duplicate is not None:
+                _tm_rename_lock['busy'] = True
+                _tm_restore_name(item, db_id)
+                _tm_rename_lock['busy'] = False
+                self.log(f"⚠️ TM rename cancelled: '{new_name}' is already used "
+                         f"by another TM (kept '{old_name}')")
+                return
+            if tm_metadata_mgr.update_tm(db_id, name=new_name):
+                self.log(f"✅ TM renamed: '{old_name}' → '{new_name}' "
+                         f"(tm_id: {tm_row['tm_id']})")
+
+        tm_table.itemChanged.connect(on_tm_name_changed)
+
         return tab
     
     def _show_tm_context_menu(self, tm_table, tm_metadata_mgr, refresh_callback, pos):
@@ -11380,17 +11446,10 @@ class SupervertalerQt(QMainWindow):
         name_item = tm_table.item(current_row, 0)
         if not name_item:
             return
-        
-        tm_name = name_item.text()
-        
-        # Find the TM in the list
-        all_tms = tm_metadata_mgr.get_all_tms()
-        tm = None
-        for t in all_tms:
-            if t['name'] == tm_name:
-                tm = t
-                break
-        
+
+        # BATCH TM7.3: lookup by db id (UserRole), not by the cell text.
+        tm = self._tm_from_row(tm_metadata_mgr, tm_table, current_row)
+
         if not tm:
             return
         
@@ -14577,7 +14636,7 @@ class SupervertalerQt(QMainWindow):
         active_termbase_ids = set(self.termbase_mgr.get_active_termbase_ids(project_id)) if project_id else set()
         
         if not active_termbases:
-            QMessageBox.warning(self, "No Termbase", "Please create or activate at least one termbase in Resources → Termbases tab.")
+            QMessageBox.warning(self, "No Termbase", "Please create or activate at least one termbase on the Termbases tab.")
             return
         
         # Show metadata dialog with termbase selection
@@ -15146,7 +15205,7 @@ class SupervertalerQt(QMainWindow):
 
         label = "Project termbase" if target == "project" else "Background termbase"
         if not target_termbase:
-            self.statusBar().showMessage(f"No {label} found – check Resources → Termbases", 3000)
+            self.statusBar().showMessage(f"No {label} found – check the Termbases tab", 3000)
             return
         
         self.log(f"⚡ Quick-adding term to {label} '{target_termbase['name']}': {source_text} → {target_text}")
@@ -15495,7 +15554,7 @@ class SupervertalerQt(QMainWindow):
                 "No writable termbase",
                 "Activate at least one writable termbase for this project "
                 "before marking text as non-translatable.\n\n"
-                "Resources → Termbases → tick the Read and Write boxes."
+                "Termbases tab → tick the Read and Write boxes."
             )
             return
 
@@ -18797,20 +18856,33 @@ class SupervertalerQt(QMainWindow):
             traceback.print_exc()
             QMessageBox.critical(self, "Import Error", f"Failed to import TMX:\n\n{str(e)}")
 
+    @staticmethod
+    def _tm_from_row(tm_metadata_mgr, tm_table, selected_row):
+        """The selected TM by the IMMUTABLE db id stored in the name cell's
+        UserRole (BATCH TM7.3, задача 4) — the old name-text lookup broke
+        after an in-place rename."""
+        name_item = tm_table.item(selected_row, 0)
+        if not name_item:
+            return None
+        db_id = name_item.data(Qt.ItemDataRole.UserRole)
+        if db_id is None:
+            return None
+        return next((t for t in tm_metadata_mgr.get_all_tms()
+                     if t['id'] == db_id), None)
+
     def _export_tm_to_tmx(self, tm_metadata_mgr, tm_table):
         """Экспортирует выбранную ТМ в TMX-файл."""
         selected_row = tm_table.currentRow()
         if selected_row < 0:
             QMessageBox.warning(self, "Error", "Please select a TM to export")
             return
-        
-        # Get TM (column 0 = TM Name)
-        tm_name = tm_table.item(selected_row, 0).text()
-        tms = tm_metadata_mgr.get_all_tms()
-        tm = next((t for t in tms if t['name'] == tm_name), None)
+
+        # BATCH TM7.3: lookup by db id (UserRole), not by the cell text.
+        tm = self._tm_from_row(tm_metadata_mgr, tm_table, selected_row)
         if not tm:
             QMessageBox.warning(self, "Error", "Could not find selected TM")
             return
+        tm_name = tm['name']
         
         # File dialog
         from PyQt6.QtWidgets import QFileDialog
@@ -18878,13 +18950,12 @@ class SupervertalerQt(QMainWindow):
             QMessageBox.warning(self, "Error", "Please select a TM to delete")
             return
         
-        # Get TM (column 0 = TM Name)
-        tm_name = tm_table.item(selected_row, 0).text()
-        tms = tm_metadata_mgr.get_all_tms()
-        tm = next((t for t in tms if t['name'] == tm_name), None)
+        # BATCH TM7.3: lookup by db id (UserRole), not by the cell text.
+        tm = self._tm_from_row(tm_metadata_mgr, tm_table, selected_row)
         if not tm:
             return
-        
+        tm_name = tm['name']
+
         # Confirm deletion
         reply = QMessageBox.question(
             self,
@@ -18908,13 +18979,12 @@ class SupervertalerQt(QMainWindow):
             QMessageBox.warning(self, "Error", "Please select a TM to edit")
             return
         
-        # Get TM (column 0 = TM Name)
-        tm_name = tm_table.item(selected_row, 0).text()
-        tms = tm_metadata_mgr.get_all_tms()
-        tm = next((t for t in tms if t['name'] == tm_name), None)
+        # BATCH TM7.3: lookup by db id (UserRole), not by the cell text.
+        tm = self._tm_from_row(tm_metadata_mgr, tm_table, selected_row)
         if not tm:
             return
-        
+        tm_name = tm['name']
+
         # Open TM Editor with this specific TM
         from modules.tm_editor_dialog import TMEditorDialog
         dialog = TMEditorDialog(self, self.db_manager, self.log, tm_id=tm['tm_id'], tm_name=tm_name)
@@ -25965,9 +26035,34 @@ class SupervertalerQt(QMainWindow):
         for lang_name, lang_code in available_langs:
             target_lang_combo.addItem(lang_name, lang_code)
 
-        # Set defaults based on global language settings
-        source_lang_combo.setCurrentText(self.source_language)
-        target_lang_combo.setCurrentText(self.target_language)
+        # BATCH TM7.3 (задача 5): set the defaults by CODE, not by name.
+        # The global pair (self.source_language / self.target_language) is
+        # synced with the loaded project, which stores CODES ('en') — a
+        # setCurrentText(name-combo) with a code silently no-ops and the
+        # combo stays on its first item ('Afrikaans'), which then fails
+        # validation ("Source and target languages must be different").
+        # _select_lang_in_combo matches through base_code (name or code),
+        # and its recognized-value lookup is exactly what this dialog
+        # needs; unknown values fall back to the global pair from
+        # settings.json, never to the first list item, and the two
+        # defaults can never end up the same language.
+        _stored_pair = {}
+        try:
+            _stored_pair = (self._load_settings_section("ui") or {}).get(
+                "language_settings", {}) or {}
+        except Exception:
+            _stored_pair = {}
+        _src_want = self.source_language or _stored_pair.get("source_language") or "English"
+        _tgt_want = self.target_language or _stored_pair.get("target_language") or "Russian"
+        _select_lang_in_combo(source_lang_combo, _src_want)
+        _select_lang_in_combo(target_lang_combo, _tgt_want)
+        if (source_lang_combo.currentData()
+                == target_lang_combo.currentData()):
+            # Never default both combos to the same language.
+            _select_lang_in_combo(target_lang_combo, "Russian")
+            if (source_lang_combo.currentData()
+                    == target_lang_combo.currentData()):
+                target_lang_combo.setCurrentIndex(1)
         
         settings_layout.addRow("Target Language:", target_lang_combo)
         
@@ -39677,16 +39772,16 @@ class SupervertalerQt(QMainWindow):
         # Get available TMs
         all_tms = self.tm_metadata_mgr.get_all_tms()
         if not all_tms:
-            QMessageBox.warning(self, "No TMs", 
-                "No Translation Memories found.\n\nPlease create or import a TM in Resources → Translation Memories.")
+            QMessageBox.warning(self, "No TMs",
+                "No Translation Memories found.\n\nPlease create or import a TM on the TMs tab.")
             return
-        
+
         # Get writable TMs (those with Write enabled)
         writable_tms = [tm for tm in all_tms if not tm.get('read_only', True)]
         if not writable_tms:
-            QMessageBox.warning(self, "No Writable TMs", 
+            QMessageBox.warning(self, "No Writable TMs",
                 "No writable Translation Memories found.\n\n"
-                "Please enable Write (✓) for at least one TM in Resources → Translation Memories → TM List.")
+                "Please enable Write (✓) for at least one TM on the TMs tab (Write column).")
             return
         
         # Create dialog
@@ -40744,9 +40839,19 @@ class SupervertalerQt(QMainWindow):
         (BATCH TM7.2). create_mode=True right after a project was created
         (Cancel then acts as «No TM» + a log line); create_mode=False is the
         Project-menu edit mode for the OPEN project (Cancel changes
-        nothing). Returns True when a choice was applied."""
+        nothing). Returns True when a choice was applied.
+
+        BATCH TM7.3 (задача 2): in edit mode without an open project the
+        same modal as «📋 Project Info...» («No Project» / «Please open or
+        create a project first.») is shown — the menu item itself stays
+        always enabled, like Project Info."""
         project = getattr(self, 'current_project', None)
-        if project is None or not getattr(self, 'tm_metadata_mgr', None):
+        if project is None:
+            if not create_mode:
+                QMessageBox.information(
+                    self, "No Project", "Please open or create a project first.")
+            return False
+        if not getattr(self, 'tm_metadata_mgr', None):
             return False
 
         from modules.project_tm_dialog import ProjectTMDialog
@@ -40920,7 +41025,7 @@ class SupervertalerQt(QMainWindow):
                         self.tm_display.setHtml(
                             f"<p style='color: #666;'><b>Source:</b> {source_text}</p>"
                             f"<p style='color: #E65100;'><i>No TMs activated for this project.</i></p>"
-                            f"<p style='color: #999; font-size: 9pt;'>Go to <b>Resources → TM</b> to activate translation memories.</p>"
+                            f"<p style='color: #999; font-size: 9pt;'>Go to the <b>TMs tab</b> (Read column) to activate translation memories.</p>"
                         )
                     elif tms_wrong_language:
                         # Show message when TMs are activated but don't match project language pair
@@ -40928,7 +41033,7 @@ class SupervertalerQt(QMainWindow):
                         self.tm_display.setHtml(
                             f"<p style='color: #666;'><b>Source:</b> {source_text}</p>"
                             f"<p style='color: #E65100;'><i>Activated TMs don't match project language ({project_lang_pair}).</i></p>"
-                            f"<p style='color: #999; font-size: 9pt;'>Go to <b>Resources → TM</b> to activate TMs for this language pair.</p>"
+                            f"<p style='color: #999; font-size: 9pt;'>Go to the <b>TMs tab</b> to activate TMs for this language pair.</p>"
                         )
                     else:
                         self.tm_display.setHtml(
@@ -47946,11 +48051,9 @@ class SupervertalerQt(QMainWindow):
             if self.project_modified:
                 title += " *"
         self.setWindowTitle(title)
-        # BATCH TM7.2: «Project Translation Memories...» requires an open
-        # project (it edits THAT project's TM set).
-        action = getattr(self, '_project_tm_menu_action', None)
-        if action is not None:
-            action.setEnabled(self.current_project is not None)
+        # BATCH TM7.3: the TM-menu enable sync was removed — the item stays
+        # always enabled and shows the «No Project» modal without a project,
+        # exactly like «📋 Project Info...».
     
     def log(self, message: str):
         """Пишет сообщение в строку состояния и журнал сессии (потокобезопасно)."""
@@ -51844,8 +51947,9 @@ class SupervertalerQt(QMainWindow):
                             self._warned_no_active_tm_for_project = project_id
                             self.log(
                                 "ℹ️ No TM is switched on for this project, so no TM "
-                                "matches can be shown. Tick 'Read' for the TM you want in "
-                                "Resources → TM. (A new project starts with every TM off.)"
+                                "matches can be shown. Tick 'Read' for the TM you want "
+                                "on the TMs tab (Read column), or use Project → "
+                                "Project Translation Memories..."
                             )
                     else:
                         # Strip outer structural tags if setting is enabled (for cleaner TM matching)
@@ -54687,7 +54791,7 @@ class SuperlookupTab(QWidget):
             
             if not writable_termbases:
                 QMessageBox.warning(self, "No Writable Termbases",
-                    "No writable termbases found. Please enable Write for at least one termbase in Resources → Termbases.")
+                    "No writable termbases found. Please enable Write for at least one termbase on the Termbases tab (Write column).")
                 return
             
             for tb in writable_termbases:

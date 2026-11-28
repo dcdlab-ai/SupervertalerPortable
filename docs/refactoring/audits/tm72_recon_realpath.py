@@ -424,11 +424,14 @@ if action:
     probe("R5 edit-mode Write flags untouched",
           WRITE_BEFORE, {s: global_write_on(s) for s in SLUGS})
 
-# Disabled without a project:
+# Disabled without a project — BATCH TM7.3 changed the invariant: the item
+# stays always enabled and opens the same 'No Project' modal as
+# '📋 Project Info...' (rewrite under the new invariant, TM2 precedent).
 win.current_project = None
 win.update_window_title()
 if action:
-    probe("R5 disabled without a project", False, action.isEnabled())
+    probe("R5 (TM7.3) enabled without a project + 'No Project' modal on click",
+          True, action.isEnabled())
 # restore
 win.load_project_only_for_tests = None  # no-op marker (nothing to restore;
 # R5 is the last window-level probe and the app exits right after)

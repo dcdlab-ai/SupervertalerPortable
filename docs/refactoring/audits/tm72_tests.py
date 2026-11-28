@@ -422,7 +422,9 @@ if action and P4:
         info("save exception", str(e))
     win.current_project = None
     win.update_window_title()
-    probe("C6 menu action disabled without a project", False, action.isEnabled())
+    # BATCH TM7.3 invariant: the item stays always enabled; without a
+    # project the same 'No Project' modal as Project Info is shown.
+    probe("C6 (TM7.3) menu action ENABLED without a project", True, action.isEnabled())
     FILE_DIALOG["open"] = (svproj, "")
     try:
         win.load_project(svproj)
