@@ -115,6 +115,24 @@ class SuperlookupEngine:
     def set_enabled_tm_ids(self, tm_ids: List[str]):
         """Set which TM IDs to search (for independent Superlookup selection)"""
         self.enabled_tm_ids = tm_ids if tm_ids else None
+
+    def set_tm_names(self, names: Dict[str, str]):
+        """Set the tm_id -> display-name map (BATCH TM7.4).
+
+        The concordance layer returns rows keyed by the tm_id slug and has no
+        access to translation_memories.name; without this map the SuperLookup
+        TM column showed the slug (or 'Unknown') instead of the TM's real
+        name. Resolution happens at result-build time with a slug fallback.
+        """
+        self.tm_names = names if isinstance(names, dict) else {}
+
+    def _resolve_tm_name(self, tm_id: str, fallback: str = 'Unknown') -> str:
+        """The display name for a tm_id slug (BATCH TM7.4); falls back to the
+        caller's fallback value, then to the slug itself."""
+        names = getattr(self, 'tm_names', None)
+        if isinstance(names, dict) and tm_id and tm_id in names:
+            return names.get(tm_id) or tm_id
+        return fallback or tm_id or 'Unknown'
     
     def set_glossary_database(self, glossary_db):
         """Set the glossary database for term lookups"""
@@ -172,7 +190,11 @@ class SuperlookupEngine:
                         source_type='tm',
                         metadata={
                             'match_type': 'concordance',
-                            'tm_name': match.get('tm_name', 'Unknown'),
+                            # BATCH TM7.4: real TM name (rows carry only the
+                            # tm_id slug).
+                            'tm_name': self._resolve_tm_name(
+                                match.get('tm_id', ''),
+                                fallback=match.get('tm_name', 'Unknown')),
                             'tm_id': match.get('tm_id', '')
                         }
                     ))

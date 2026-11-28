@@ -11429,6 +11429,14 @@ class SupervertalerQt(QMainWindow):
                          f"by another TM (kept '{old_name}')")
                 return
             if tm_metadata_mgr.update_tm(db_id, name=new_name):
+                # BATCH TM7.4: drop the name cache and the match caches so
+                # the Match Panel / prefetch re-render with the new name
+                # immediately (no restart, no modal).
+                self._invalidate_tm_display_names()
+                try:
+                    self.invalidate_translation_cache(smart_invalidation=False)
+                except Exception:
+                    pass
                 self.log(f"✅ TM renamed: '{old_name}' → '{new_name}' "
                          f"(tm_id: {tm_row['tm_id']})")
 
@@ -18379,6 +18387,8 @@ class SupervertalerQt(QMainWindow):
                         pass
 
                 QMessageBox.information(self, "Success", f"Translation Memory '{name}' created successfully!")
+                # BATCH TM7.4: new TM metadata enters the display-name cache.
+                self._invalidate_tm_display_names()
                 refresh_callback()
             else:
                 QMessageBox.critical(self, "Error", "Failed to create TM. The TM name or ID may already exist.")
@@ -18856,6 +18866,49 @@ class SupervertalerQt(QMainWindow):
             traceback.print_exc()
             QMessageBox.critical(self, "Import Error", f"Failed to import TMX:\n\n{str(e)}")
 
+    # BATCH TM7.4: display-name cache for TM signatures. tm_database.tm_metadata
+    # stays empty (it is never populated), so every match-panel path fell back
+    # to the tm_id slug ("muse_glimmer_30b_backup" instead of the TM's name
+    # "muse-glimmer-30b_backup"). This cache is (re)filled from
+    # tm_metadata_mgr.get_all_tms() at most once per render burst and is
+    # invalidated by _invalidate_tm_display_names() on rename/create/delete.
+    _tm_display_name_cache = None
+    _tm_display_name_missing = set()
+
+    def _invalidate_tm_display_names(self):
+        """Drop the TM display-name cache (called after any TM metadata change)."""
+        SupervertalerQt._tm_display_name_cache = None
+        SupervertalerQt._tm_display_name_missing.clear()
+
+    def _tm_display_name(self, tm_id, default=None):
+        """The user-visible TM name (translation_memories.name) for a tm_id slug.
+
+        Falls back to the slug itself when the TM is unknown (deleted TM,
+        legacy rows, or no metadata manager yet). No per-cell DB queries:
+        one get_all_tms() read per cache generation; an unknown tm_id
+        triggers ONE refresh (covers TMs created through other code paths,
+        e.g. direct managers) before falling back.
+        """
+        if not tm_id:
+            return default or tm_id or ''
+        cache = SupervertalerQt._tm_display_name_cache
+        missing = SupervertalerQt._tm_display_name_missing
+        if cache is None or (tm_id not in cache and cache and tm_id not in missing):
+            cache = {}
+            mgr = getattr(self, 'tm_metadata_mgr', None)
+            if mgr is not None:
+                try:
+                    for tm in (mgr.get_all_tms() or []):
+                        cache[tm.get('tm_id')] = tm.get('name') or tm.get('tm_id')
+                except Exception:
+                    pass
+            SupervertalerQt._tm_display_name_cache = cache
+            if cache and tm_id not in cache:
+                # Remember the miss so a deleted/unknown TM costs one
+                # refresh, not one per render.
+                missing.add(tm_id)
+        return cache.get(tm_id) or default or tm_id
+
     @staticmethod
     def _tm_from_row(tm_metadata_mgr, tm_table, selected_row):
         """The selected TM by the IMMUTABLE db id stored in the name cell's
@@ -18967,6 +19020,9 @@ class SupervertalerQt(QMainWindow):
         
         if reply == QMessageBox.StandardButton.Yes:
             if tm_metadata_mgr.delete_tm(tm['id'], delete_entries=True):
+                # BATCH TM7.4: the deleted TM's name must not linger in the
+                # display-name cache; matches fall back to their tm_id slug.
+                self._invalidate_tm_display_names()
                 QMessageBox.information(self, "Success", f"TM '{tm_name}' deleted successfully")
                 refresh_callback()
             else:
@@ -28118,9 +28174,10 @@ class SupervertalerQt(QMainWindow):
                     touch=False,
                 )
                 if exact:
-                    tm_meta = getattr(self.tm_database, 'tm_metadata', {}) or {}
+                    # BATCH TM7.4: real TM name (tm_metadata is never
+                    # populated; the old fallback showed the tm_id slug).
                     _tmid = exact.get('tm_id', '')
-                    tm_name = tm_meta.get(_tmid, {}).get('name', _tmid) if isinstance(tm_meta, dict) else _tmid
+                    tm_name = self._tm_display_name(_tmid)
                     matches_dict["TM"].append(TranslationMatch(
                         source=exact.get('source_text', ''),
                         target=exact.get('target_text', ''),
@@ -34007,6 +34064,12 @@ class SupervertalerQt(QMainWindow):
             match_pct = getattr(match, 'relevance', 0)
             reverse_match = bool(md.get('reverse_match', False))
 
+        # BATCH TM7.4: always render the real TM name — cached/prefetched
+        # matches may still carry a stale or slug-valued tm_name.
+        _md_tm_id = (match.get('tm_id', '') if isinstance(match, dict)
+                     else (md.get('tm_id', '') if md else ''))
+        tm_name = self._tm_display_name(_md_tm_id, default=tm_name)
+
         # Update navigation label
         if hasattr(self, 'match_panel_tm_nav_label') and self.match_panel_tm_nav_label:
             nav_html = f"(<span style='font-size:8px'>{idx}/{total}</span>)"
@@ -34129,6 +34192,9 @@ class SupervertalerQt(QMainWindow):
             tm_id = match.metadata.get('tm_id', '') if hasattr(match, 'metadata') and match.metadata else ''
             tm_name = match.metadata.get('tm_name', '') if hasattr(match, 'metadata') and match.metadata else ''
             tm_name = tm_name or tm_id or 'TM'
+        # BATCH TM7.4: resolve the real TM name for the menu labels; the
+        # dict/object values above stay as fallback for unknown TMs.
+        tm_name = self._tm_display_name(tm_id, default=tm_name)
 
         menu.addSeparator()
         edit_action = QAction(f"✏️ Edit TM Entry ({tm_name})", menu)
@@ -40295,7 +40361,9 @@ class SupervertalerQt(QMainWindow):
                                             'source': row['target_text'],  # Swap source/target for reverse match
                                             'target': row['source_text'],
                                             'match_pct': 95,  # High relevance for reverse exact match
-                                            'tm_name': f"{row['tm_id'].replace('_', ' ').title()} (Reverse)",
+                                            # BATCH TM7.4: real TM name instead
+                                            # of the title-cased tm_id slug.
+                                            'tm_name': f"{self._tm_display_name(row['tm_id'])} (Reverse)",
                                             'tm_id': row['tm_id'],
                                             # v1.10.51: explicit flag in addition to the legacy
                                             # "(Reverse)" name suffix, so the Match Panel chip
@@ -40323,7 +40391,11 @@ class SupervertalerQt(QMainWindow):
                                     relevance=match.get('match_pct', 0),
                                     metadata={
                                         'context': match.get('context', ''),
-                                        'tm_name': match.get('tm_name', ''),
+                                        # BATCH TM7.4: real TM name, not the slug.
+                                        'tm_name': (self._tm_display_name(
+                                            match.get('tm_id', ''),
+                                            default=match.get('tm_name', ''))
+                                            if match.get('tm_id') else match.get('tm_name', '')),
                                         'tm_id': match.get('tm_id', ''),
                                         'timestamp': match.get('created_at', ''),
                                         'direction': 'reverse' if 'Reverse' in match.get('tm_name', '') else 'primary'
@@ -43250,13 +43322,14 @@ class SupervertalerQt(QMainWindow):
                     target_lang=getattr(getattr(self, 'tm_database', None), 'target_lang', None),
                     touch=False)
                 if exact:
-                    _meta = getattr(self.tm_database, 'tm_metadata', {}) or {}
+                    # BATCH TM7.4: real TM name (tm_metadata is never
+                    # populated; the old fallback showed the tm_id slug).
                     _tid = exact.get('tm_id', '')
                     tm_matches = [{
                         'source': exact.get('source_text', ''),
                         'target': exact.get('target_text', ''),
                         'similarity': 1.0,
-                        'tm_name': _meta.get(_tid, {}).get('name', _tid) if isinstance(_meta, dict) else _tid,
+                        'tm_name': self._tm_display_name(_tid),
                         'tm_id': _tid,
                         'reverse_match': bool(exact.get('reverse_match', False)),
                     }]
@@ -49573,12 +49646,20 @@ class SupervertalerQt(QMainWindow):
             tm_source = match.get('source', '')
             tm_target = match.get('target', '')
             tm_name = match.get('tm_name', '') or 'TM'
+            # BATCH TM7.4: stale dict may carry the tm_id slug.
+            _ff_tmid = match.get('tm_id', '')
+            if _ff_tmid:
+                tm_name = self._tm_display_name(_ff_tmid, default=tm_name)
             match_pct = match.get('match_pct', 0)
         else:
             tm_source = getattr(match, 'compare_source', '') or getattr(match, 'source', '')
             tm_target = getattr(match, 'target', '')
             md = match.metadata if hasattr(match, 'metadata') and match.metadata else {}
             tm_name = md.get('tm_name', '') or 'TM'
+            # BATCH TM7.4: stale metadata may still carry the tm_id slug.
+            _ff_tmid = md.get('tm_id', '')
+            if _ff_tmid:
+                tm_name = self._tm_display_name(_ff_tmid, default=tm_name)
             match_pct = getattr(match, 'relevance', 0)
 
         try:
@@ -50898,12 +50979,19 @@ class SupervertalerQt(QMainWindow):
                     for source_text, match in batch_results.items():
                         match_pct = match.get('match_pct', 0)
                         if match_pct >= 75:
+                            # BATCH TM7.4: real TM name (worker tm_metadata is
+                            # empty; falls back to the match's own value, then
+                            # the slug).
+                            _b_tmid = match.get('tm_id', '')
+                            _b_tmname = match.get('tm_name', '')
+                            if _b_tmid:
+                                _b_tmname = self._tm_display_name(_b_tmid, default=_b_tmname)
                             match_results[source_text] = {
                                 'target': match.get('target', ''),
                                 'match_pct': match_pct,
                                 'source': match.get('source', source_text),
-                                'tm_name': match.get('tm_name', ''),
-                                'tm_id': match.get('tm_id', '')
+                                'tm_name': _b_tmname or _b_tmid,
+                                'tm_id': _b_tmid
                             }
 
             except Exception as e:
@@ -50942,6 +51030,7 @@ class SupervertalerQt(QMainWindow):
                             'source': match.get('source', search_source),
                             'target': match['target'],
                             'match_pct': match_pct,
+                            # BATCH TM7.4: already resolved to the real name above.
                             'tm_name': match.get('tm_name', ''),
                             'tm_id': match.get('tm_id', ''),
                             # v1.10.50: flag reverse-direction hits so the
@@ -51791,9 +51880,10 @@ class SupervertalerQt(QMainWindow):
                 self._instant_tm_guard = _guard_key
                 return False
 
-            tm_meta = getattr(self.tm_database, 'tm_metadata', {}) or {}
             _tmid = exact.get('tm_id', '')
-            tm_name = tm_meta.get(_tmid, {}).get('name', _tmid) if isinstance(tm_meta, dict) else _tmid
+            # BATCH TM7.4: real TM name (tm_metadata is never populated,
+            # so the old fallback always showed the tm_id slug).
+            tm_name = self._tm_display_name(_tmid)
             tm_match = {
                 'source': exact.get('source_text', search_source),
                 'target': exact.get('target_text', ''),
@@ -52031,13 +52121,19 @@ class SupervertalerQt(QMainWindow):
                 # direction from a "Reverse" substring in the TM name, but
                 # that heuristic was unreliable; the explicit flag is correct.
                 reverse_match = bool(match.get('reverse_match', False))
+                # BATCH TM7.4: resolve the real TM name (the worker's
+                # tm_metadata snapshot is empty, so matches carried the slug).
+                _res_tmid = match.get('tm_id', '')
+                _res_tmname = match.get('tm_name', '')
+                if _res_tmid:
+                    _res_tmname = self._tm_display_name(_res_tmid, default=_res_tmname)
                 match_obj = TranslationMatch(
                     source=match.get('source', ''),
                     target=match.get('target', ''),
                     relevance=match.get('match_pct', 0),
                     metadata={
                         'context': match.get('context', ''),
-                        'tm_name': match.get('tm_name', ''),
+                        'tm_name': _res_tmname,
                         'tm_id': match.get('tm_id', ''),
                         'timestamp': match.get('created_at', ''),
                         'direction': 'reverse' if reverse_match else 'primary',
@@ -53689,6 +53785,19 @@ class SuperlookupTab(QWidget):
 
         if self.engine:
             self.engine.set_enabled_tm_ids(selected_tm_ids if selected_tm_ids else None)
+            # BATCH TM7.4: keep the engine's tm_id -> name map current so
+            # TM results show the real name, not the slug. Read on the main
+            # thread (the worker thread must not touch the DB cursor).
+            _mw = self.main_window
+            if _mw is not None and hasattr(_mw, 'tm_metadata_mgr') and _mw.tm_metadata_mgr:
+                try:
+                    self.engine.set_tm_names({
+                        tm.get('tm_id'): (tm.get('name') or tm.get('tm_id'))
+                        for tm in (_mw.tm_metadata_mgr.get_all_tms() or [])
+                        if tm.get('tm_id')
+                    })
+                except Exception:
+                    pass
 
         # Clear panels immediately so the user doesn't see stale data while
         # the new search is in flight.
@@ -53914,6 +54023,13 @@ class SuperlookupTab(QWidget):
 
             # TM name
             tm_name = result.metadata.get('tm_name', 'Unknown')
+            # BATCH TM7.4: resolve the real TM name (metadata may carry the
+            # tm_id slug from the concordance layer).
+            _mw = self.main_window
+            if _mw is not None and hasattr(_mw, '_tm_display_name'):
+                _tmid = result.metadata.get('tm_id')
+                if _tmid:
+                    tm_name = _mw._tm_display_name(_tmid, default=tm_name)
             tm_item = QTableWidgetItem(tm_name)
             tm_item.setToolTip(tm_name)  # Full name on hover
             # Store metadata for right-click "Open in TM browser"
@@ -53956,6 +54072,12 @@ class SuperlookupTab(QWidget):
             source = result.source
             target = result.target
             tm_name = result.metadata.get('tm_name', 'Unknown')
+            # BATCH TM7.4: resolve the real TM name (see the table view above).
+            _mw = self.main_window
+            if _mw is not None and hasattr(_mw, '_tm_display_name'):
+                _tmid = result.metadata.get('tm_id')
+                if _tmid:
+                    tm_name = _mw._tm_display_name(_tmid, default=tm_name)
 
             # Highlight search term
             highlighted_source = self._highlight_search_term(source, search_text)
@@ -54892,6 +55014,17 @@ class SuperlookupTab(QWidget):
         self.tm_database = tm_db
         if self.engine:
             self.engine.set_tm_database(tm_db)
+            # BATCH TM7.4: refresh the engine's tm_id -> name map alongside.
+            _mw = self.main_window
+            if _mw is not None and hasattr(_mw, 'tm_metadata_mgr') and _mw.tm_metadata_mgr:
+                try:
+                    self.engine.set_tm_names({
+                        tm.get('tm_id'): (tm.get('name') or tm.get('tm_id'))
+                        for tm in (_mw.tm_metadata_mgr.get_all_tms() or [])
+                        if tm.get('tm_id')
+                    })
+                except Exception:
+                    pass
     
     def register_global_hotkey(self):
         """Регистрирует глобальную горячую клавишу QuickTrans (Ctrl+Alt+Q
