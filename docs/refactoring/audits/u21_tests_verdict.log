@@ -1,0 +1,46 @@
+PASS  T1 free port != 8090
+PASS  T1 base_url loopback
+PASS  T1 tokens differ per instance
+PASS  T1 token not in url
+PASS  T2 explicit port
+PASS  T3 start ok (fake)
+PASS  T3 token in env
+PASS  T3 token not in argv
+PASS  T3 port arg in argv
+Couldn't identify the process holding port 18497 – the new sidecar may fail to start
+PASS  T4 endpoints covered
+PASS  T4 all carry bearer
+PASS  T5 hint reads 0.1.8
+Refusing to start Okapi sidecar v0.1.8: sidecars older than v0.2.0 listen on every network interface without a password. Replace the JAR in E:\Dev\Work_temp\SupervertalerPortable\u21\suite\t5 with v0.2.0 (download: https://github.com/Supervertaler/Supervertaler-Workbench/releases/download/v1.10.377/okapi-sidecar-v0.2.0.jar)
+PASS  T5 start refused
+PASS  T5 version_too_old set
+PASS  T5 no java spawned
+PASS  T5 java process count unchanged
+PASS  T6 0.2.0 allowed, 0.1.8 refused
+PASS  T6 0.1.9 refused
+PASS  T6 unparseable allowed
+PASS  T6 higher allowed
+PASS  T7 rel traversal
+PASS  T7 unix abs
+PASS  T7 windows abs
+PASS  T7 dotdot bare
+PASS  T7 empty
+PASS  T7 reserved chars
+PASS  T7 normal kept
+PASS  T7 control chars
+PASS  T8 correct digest accepted
+PASS  T8 wrong digest rejected
+Failed to download sidecar JAR: Downloaded file does not match its expected SHA-256 (got 84d89877f0d4041efb6bf91a16f0248f2fd573e6af05c19f96bedb9f882f7882, expected e760ae51f2a397aeea4c215ef9dc13251ae020d7161d7b5f01a57f5094d4aae3)
+PASS  T8 failed download -> False
+PASS  T8 old JAR preserved
+Refusing to start Okapi sidecar v0.1.8: sidecars older than v0.2.0 listen on every network interface without a password. Replace the JAR in E:\Dev\Work_temp\SupervertalerPortable\u21\suite\t5 with v0.2.0 (download: https://github.com/Supervertaler/Supervertaler-Workbench/releases/download/v1.10.377/okapi-sidecar-v0.2.0.jar)
+PASS  T9 live start refused (0.1.8 JAR)
+PASS  T9 no listener spawned by us
+PASS  T10 health ok
+PASS  T10 token accepted
+PASS  T10 wrong token rejected
+PASS  T10 no token rejected
+PASS  T10 stop by PID kills the JVM
+PASS  T10 stop clears state
+
+SUITE U2.1: 40 pass, 0 fail

@@ -1,0 +1,22 @@
+pyflakes: 516 / 100
+okapi_sidecar: 0
+monolith: 239
+--- modules/okapi_sidecar.py warnings ---
+
+--- Supervertaler.py warnings ---
+Supervertaler.py:90:1: 'contextlib.contextmanager' imported but unused
+Supervertaler.py:93:1: 'dataclasses.dataclass' imported but unused
+Supervertaler.py:93:1: 'dataclasses.asdict' imported but unused
+Supervertaler.py:93:1: 'dataclasses.field' imported but unused
+Supervertaler.py:96:1: 'modules.platform_helpers.IS_WINDOWS' imported but unused
+Supervertaler.py:96:1: 'modules.platform_helpers.IS_LINUX' imported but unused
+Supervertaler.py:96:1: 'modules.platform_helpers.get_hidden_subprocess_flags' imported but unused
+Supervertaler.py:97:1: 'modules.ui_scale.scaled_pt' imported but unused
+Supervertaler.py:191:1: 'modules.statuses.STATUSES' imported but unused
+Supervertaler.py:197:1: 'modules.spellcheck_manager.SpellcheckManager' imported but unused
+Supervertaler.py:211:1: 'modules.tag_manager.runs_to_tagged_text' imported but unused
+Supervertaler.py:211:1: 'modules.tag_manager.tagged_text_to_runs' imported but unused
+Supervertaler.py:211:1: 'modules.tag_manager.apply_formatting_tags' imported but unused
+Supervertaler.py:211:1: 'modules.tag_manager.protect_tags_from_linebreak' imported but unused
+Supervertaler.py:211:1: 'modules.tag_manager.extract_all_tags' imported but unused
+Super

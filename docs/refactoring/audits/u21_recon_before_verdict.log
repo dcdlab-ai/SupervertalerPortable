@@ -1,0 +1,22 @@
+{
+ "port_is_default_8090": true,
+ "has_token_attr": false,
+ "expected_version": "0.1.8",
+ "download_has_sha256_check": false,
+ "env_token_passed": false,
+ "health": {
+  "status": "ok",
+  "service": "supervertaler-okapi-sidecar",
+  "version": "0.1.8",
+  "okapi_version": "unknown"
+ },
+ "listening_addrs": [
+  "TCP    0.0.0.0:8090           0.0.0.0:0              LISTENING       37008"
+ ],
+ "listens_on_wildcard": true,
+ "listens_on_v6_wildcard": false,
+ "filters_no_auth_status": 200,
+ "lan_ip": "192.168.1.2",
+ "lan_reachable_status": 200
+}
+BEFORE-VERDICT: EXPECTED-INSECURE
