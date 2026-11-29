@@ -1,0 +1,17 @@
+{
+ "batch": "TM7.4.1",
+ "phase": "tests-after",
+ "passed": 27,
+ "failed": 0,
+ "failnames": [],
+ "facts": {
+  "s2_names": "['TM3-2-1']",
+  "s3": "{'worker_result': 'TM3-2-1', 'worker_exc': None, 'main_result': 'TM3-2-1'}",
+  "s4": "{'worker_result': 'ghost_slug', 'main_after': 'Ghost Named TM'}",
+  "s5_names_after_rename": "['TM3-2-2-renamed']",
+  "s6_label": "<span style='font-size:10px'>TM3-2-2-renamed</span> (<span style='font-size:8px'>100%</span>)",
+  "sql_errors": "[]",
+  "svproj": "E:\\Dev\\Work_temp\\SupervertalerPortable\\refactoring\\tm741\\suite-run-001\\tm741_suite.svproj",
+  "iso": "E:\\Dev\\Work_temp\\SupervertalerPortable\\refactoring\\tm741\\suite-run-001\\iso-suite"
+ }
+}

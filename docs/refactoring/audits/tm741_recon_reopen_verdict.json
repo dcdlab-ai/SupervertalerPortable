@@ -1,0 +1,63 @@
+{
+ "batch": "TM7.4.1",
+ "phase": "recon-before",
+ "mode": "reopen",
+ "passed": 3,
+ "failed": 5,
+ "results": [
+  {
+   "probe": "reopen: .svproj exists from setup",
+   "pass": true,
+   "detail": "WindowsPath('E:/Dev/Work_temp/SupervertalerPortable/refactoring/tm741/recon/run-002/tm741_recon.svproj')"
+  },
+  {
+   "probe": "reopen: project loaded",
+   "pass": true,
+   "detail": "1"
+  },
+  {
+   "probe": "reopen FAIL-EXPECTED: label shows the SLUG (Dmitry's symptom)",
+   "pass": false,
+   "detail": "\"<span style='font-size:10px'>TM3-2-1</span> (<span style='font-size:8px'>100%</span>)\""
+  },
+  {
+   "probe": "reopen FAIL-EXPECTED: worker poisoned the missing-set with tm3_2",
+   "pass": false,
+   "detail": "[]"
+  },
+  {
+   "probe": "reopen FAIL-EXPECTED: name cache is empty (worker refresh failed)",
+   "pass": false,
+   "detail": "{'tm3_2': 'TM3-2-1'}"
+  },
+  {
+   "probe": "reopen FAIL-EXPECTED: main-thread helper ALSO returns the slug",
+   "pass": false,
+   "detail": "'TM3-2-1'"
+  },
+  {
+   "probe": "reopen FAIL-EXPECTED: 'Error fetching TMs: SQLite objects…' in log",
+   "pass": false,
+   "detail": "[]"
+  },
+  {
+   "probe": "reopen prefetch still carried the TM entry",
+   "pass": true,
+   "detail": "['TM3-2-1']"
+  }
+ ],
+ "facts": {
+  "mode": "reopen",
+  "main_tid": 712,
+  "reopen segment source": "Recon sentence one for TM741.",
+  "reopen prefetch thread is not main": "True",
+  "reopen prefetch done": "True",
+  "reopen prefetch TM metadata names": "['TM3-2-1']",
+  "reopen instant shown": "True",
+  "reopen label": "<span style='font-size:10px'>TM3-2-1</span> (<span style='font-size:8px'>100%</span>)",
+  "reopen name cache": "{'tm3_2': 'TM3-2-1'}",
+  "reopen missing set": "[]",
+  "reopen main-thread helper result": "TM3-2-1",
+  "reopen sqlite-thread log lines": "0"
+ }
+}

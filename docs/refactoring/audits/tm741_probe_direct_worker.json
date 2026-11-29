@@ -1,0 +1,12 @@
+{
+ "main": 15300,
+ "res": {
+  "tid": 3384,
+  "rows": [],
+  "ok": true
+ },
+ "mgrlog": [
+  "\u2717 Error fetching TMs: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 15300 and this is thread id 16544.",
+  "\u2717 Error fetching TMs: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 15300 and this is thread id 3384."
+ ]
+}
