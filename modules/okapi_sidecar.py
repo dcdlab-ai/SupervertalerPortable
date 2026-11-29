@@ -22,11 +22,15 @@ Usage:
 """
 
 import atexit
+import hashlib
 import json
 import logging
 import os
 import platform
+import re
+import secrets
 import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -44,6 +48,21 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 
+def basename_safe(name: str) -> str:
+    """Reduce an outgoing upload name to a safe bare filename.
+
+    Only the part after the last ``/`` or ``\\`` survives; path separators,
+    ``..`` and drive prefixes therefore never reach the sidecar's save path.
+    Control characters and Windows-reserved characters are replaced with
+    ``_``. The extension is kept – the sidecar picks its filter by it.
+    """
+    cleaned = re.sub(r'[\x00-\x1f:*?"<>|]', "_", str(name or "")).strip()
+    cleaned = cleaned.replace("\\", "/").rsplit("/", 1)[-1].strip()
+    if cleaned in ("", ".", ".."):
+        return "upload"
+    return cleaned
+
+
 class OkapiSidecarError(Exception):
     """Raised when the sidecar returns an error or is unreachable."""
     pass
@@ -56,9 +75,15 @@ class OkapiSidecar:
     The sidecar runs as a local subprocess on 127.0.0.1 (never exposed
     to the network).  All document processing happens on the user's
     machine – nothing is sent over the internet.
+
+    Each client picks a free port and a fresh token, and starts the
+    sidecar with that token in its environment; from sidecar 0.2.0 every
+    request but the health check must carry it. So another program or
+    user on this computer can't use the sidecar, or stand in for it on a
+    known port and receive the documents.
     """
 
-    DEFAULT_PORT = 8090
+    DEFAULT_PORT = 8090  # used only when a caller asks for it
     STARTUP_TIMEOUT = 20  # seconds
     SHUTDOWN_TIMEOUT = 5  # seconds
 
@@ -67,7 +92,12 @@ class OkapiSidecar:
     # version, start() will ask it to shut down and spawn a fresh one.
     # Bump this whenever the sidecar JAR is rebuilt with meaningful
     # changes (keep it in sync with pom.xml / App.java).
-    EXPECTED_VERSION = "0.1.8"
+    #
+    # Security: sidecars older than 0.2.0 listen on every network
+    # interface with no password and must never be started. start()
+    # refuses them outright.
+    EXPECTED_VERSION = "0.2.0"
+    MIN_SECURE_VERSION = (0, 2, 0)
 
     # URLs for lazy-downloading the sidecar when running from a pip
     # install (no JAR + JRE bundled next to the application). Pinned to
@@ -84,7 +114,13 @@ class OkapiSidecar:
     # per-platform JRE bundles for them — see INSTALLER_URL_JAR_ONLY below.
     INSTALLER_URL_WINDOWS = (
         "https://github.com/Supervertaler/Supervertaler-Workbench/"
-        "releases/download/v1.10.223/okapi-sidecar-windows-v0.1.8.zip"
+        "releases/download/v1.10.377/okapi-sidecar-windows-v0.2.0.zip"
+    )
+    # The SHA-256 of each asset above (GitHub shows it as the asset's
+    # digest). Change it together with the URL: a download that doesn't
+    # match is thrown away, never run.
+    INSTALLER_SHA256_WINDOWS = (
+        "cd10e24c868ced6adf484f51ed5dacff942df21a73bd378d25d93571ec8c0048"
     )
     # All non-Windows platforms (macOS — Intel and Apple Silicon — and
     # Linux) use the cross-platform JAR-only asset with the user's system
@@ -95,26 +131,36 @@ class OkapiSidecar:
     # JRE at build time — that's separate from this lazy-download path.)
     INSTALLER_URL_JAR_ONLY = (
         "https://github.com/Supervertaler/Supervertaler-Workbench/"
-        "releases/download/v1.10.223/okapi-sidecar-v0.1.8.jar"
+        "releases/download/v1.10.377/okapi-sidecar-v0.2.0.jar"
+    )
+    INSTALLER_SHA256_JAR_ONLY = (
+        "e760ae51f2a397aeea4c215ef9dc13251ae020d7161d7b5f01a57f5094d4aae3"
     )
 
-    def __init__(self, port: int = DEFAULT_PORT,
+    def __init__(self, port: Optional[int] = None,
                  sidecar_dir: Optional[str] = None):
         """
         Args:
-            port:        TCP port for the sidecar (default 8090).
+            port:        TCP port for the sidecar. None (the default) picks
+                         a free port on 127.0.0.1.
             sidecar_dir: Path to the directory containing the sidecar JAR
                          and bundled JRE.  If None, auto-detected relative
                          to the Supervertaler installation.
         """
-        self.port = port
-        self.base_url = f"http://127.0.0.1:{port}"
+        self.port = port if port is not None else self._free_port()
+        self.base_url = f"http://127.0.0.1:{self.port}"
+        self._token = secrets.token_urlsafe(32)
+        self._auth = {"Authorization": f"Bearer {self._token}"}
         self._process: Optional[subprocess.Popen] = None
         self._started_by_us = False
         # Set by start(): True when the JAR that came up reports a version other
         # than EXPECTED_VERSION. Used by the app to decide whether to refresh a
         # lazy-downloaded JAR (see needs_update()).
         self.version_mismatch = False
+        # Set by start(): True when the installed JAR is older than the first
+        # secure sidecar (0.2.0) and was therefore NOT started. The app turns
+        # this into a clear message telling the user how to get 0.2.0.
+        self.version_too_old = False
 
         # Locate the sidecar directory
         if sidecar_dir:
@@ -135,10 +181,29 @@ class OkapiSidecar:
                          "cannot communicate with Okapi sidecar")
             return False
 
+        # Security gate: a pre-0.2.0 JAR on disk must never be launched.
+        # Those sidecars listen on every network interface on a fixed port
+        # with no password, so anything on the local network could use them.
+        installed_version = self.installed_version_hint()
+        if installed_version is not None and not self._version_at_least(
+                installed_version, self.MIN_SECURE_VERSION):
+            self.version_too_old = True
+            logger.error(
+                "Refusing to start Okapi sidecar v%s: sidecars older than "
+                "v%s listen on every network interface without a password. "
+                "Replace the JAR in %s with v%s "
+                "(download: %s)", installed_version,
+                ".".join(map(str, self.MIN_SECURE_VERSION)),
+                self.sidecar_dir, self.EXPECTED_VERSION,
+                self.INSTALLER_URL_JAR_ONLY,
+            )
+            return False
+
         # Check if already running (e.g. started by a previous session)
         if self.is_running():
             running_version = self.get_version()
-            if running_version == self.EXPECTED_VERSION:
+            if (running_version == self.EXPECTED_VERSION
+                    and self._accepts_our_token()):
                 logger.info(
                     "Okapi sidecar v%s already running on port %d – reusing",
                     running_version, self.port,
@@ -188,6 +253,9 @@ class OkapiSidecar:
             f"--port={self.port}"
         ]
         logger.info("Starting Okapi sidecar: %s", " ".join(cmd))
+        # The token goes in the environment, not the command line, which
+        # other programs on the computer can read.
+        env = dict(os.environ, SUPERVERTALER_SIDECAR_TOKEN=self._token)
 
         try:
             self._process = subprocess.Popen(
@@ -195,6 +263,7 @@ class OkapiSidecar:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 cwd=str(self.sidecar_dir),
+                env=env,
                 # Don't let the child inherit our console on Windows
                 creationflags=(subprocess.CREATE_NO_WINDOW
                                if platform.system() == "Windows" else 0),
@@ -239,8 +308,43 @@ class OkapiSidecar:
             )
         return True
 
+    def _accepts_our_token(self) -> bool:
+        """True when the sidecar on our port takes this client's token."""
+        try:
+            resp = requests.get(f"{self.base_url}/filters", headers=self._auth, timeout=2)
+            return resp.status_code == 200
+        except Exception:
+            return False
+
+    @staticmethod
+    def _free_port() -> int:
+        """A port on 127.0.0.1 that nothing is listening on right now."""
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.bind(("127.0.0.1", 0))
+            return sock.getsockname()[1]
+
+    @staticmethod
+    def _version_at_least(version: str, minimum: Tuple[int, int, int]) -> bool:
+        """True when `version` ("0.2.0") is >= `minimum` ((0, 2, 0)).
+
+        Unparseable versions count as NEWER, so the gate only rejects
+        versions it can positively identify as pre-0.2.0; a dev build or
+        an unknown format must not be locked out (its live behaviour is
+        still checked after launch via get_version()).
+        """
+        match = re.match(r"(\d+)\.(\d+)\.(\d+)", version or "")
+        if not match:
+            return True
+        got = tuple(int(part) for part in match.groups())
+        return got >= minimum
+
     def stop(self):
-        """Stop the sidecar process if we started it."""
+        """Stop the sidecar process if we started it.
+
+        Always by PID (the Popen handle), never by image name. On Windows,
+        terminate() / kill() target exactly this PID via the OS handle, so
+        no other java.exe can be affected.
+        """
         if self._process and self._started_by_us:
             logger.info("Stopping Okapi sidecar (PID %d)", self._process.pid)
             self._process.terminate()
@@ -249,7 +353,11 @@ class OkapiSidecar:
             except subprocess.TimeoutExpired:
                 logger.warning("Sidecar didn't stop gracefully – killing")
                 self._process.kill()
-                self._process.wait(timeout=2)
+                try:
+                    self._process.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    logger.error("Sidecar PID %d survived kill()",
+                                 self._process.pid)
             self._process = None
             self._started_by_us = False
 
@@ -314,7 +422,7 @@ class OkapiSidecar:
         """
         # 1) Try polite shutdown (only present on sidecars >= 0.1.1).
         try:
-            requests.post(f"{self.base_url}/shutdown", timeout=2)
+            requests.post(f"{self.base_url}/shutdown", headers=self._auth, timeout=2)
         except Exception:
             pass
 
@@ -443,7 +551,8 @@ class OkapiSidecar:
         with open(file_path, 'rb') as f:
             resp = requests.post(
                 f"{self.base_url}/extract",
-                files={'file': (file_path.name, f)},
+                headers=self._auth,
+                files={'file': (basename_safe(file_path.name), f)},
                 data=data,
                 timeout=120,
             )
@@ -506,7 +615,8 @@ class OkapiSidecar:
         with open(original, 'rb') as f:
             resp = requests.post(
                 f"{self.base_url}/merge",
-                files={'original': (original.name, f)},
+                headers=self._auth,
+                files={'original': (basename_safe(original.name), f)},
                 data=data,
                 timeout=120,
             )
@@ -540,7 +650,8 @@ class OkapiSidecar:
         with open(tmx_path, 'rb') as f:
             resp = requests.post(
                 f"{self.base_url}/tmx/read",
-                files={'file': (tmx_path.name, f)},
+                headers=self._auth,
+                files={'file': (basename_safe(tmx_path.name), f)},
                 timeout=120,
             )
 
@@ -562,7 +673,8 @@ class OkapiSidecar:
         with open(tmx_path, 'rb') as f:
             resp = requests.post(
                 f"{self.base_url}/tmx/validate",
-                files={'file': (tmx_path.name, f)},
+                headers=self._auth,
+                files={'file': (basename_safe(tmx_path.name), f)},
                 timeout=60,
             )
 
@@ -585,6 +697,7 @@ class OkapiSidecar:
         """
         resp = requests.post(
             f"{self.base_url}/segment",
+            headers=self._auth,
             json={'text': text, 'language': language},
             timeout=30,
         )
@@ -597,7 +710,7 @@ class OkapiSidecar:
 
     def get_supported_filters(self) -> List[Dict[str, str]]:
         """Return list of supported file format dicts."""
-        resp = requests.get(f"{self.base_url}/filters", timeout=5)
+        resp = requests.get(f"{self.base_url}/filters", headers=self._auth, timeout=5)
         return self._handle_response(resp)
 
     # ═══════════════════════════════════════════════════════════════
@@ -789,7 +902,8 @@ class OkapiSidecar:
         tmp_zip = target_dir.parent / "okapi-sidecar-download.zip"
         try:
             logger.info("Downloading Okapi sidecar bundle from %s", url)
-            self._stream_to_file(url, tmp_zip, progress_callback)
+            self._stream_to_file(url, tmp_zip, progress_callback,
+                                self.INSTALLER_SHA256_WINDOWS)
 
             # Wipe any previous (possibly partial) install before extracting.
             if target_dir.exists():
@@ -830,7 +944,8 @@ class OkapiSidecar:
         tmp_path = target_dir / "okapi-sidecar.jar.download"
         try:
             logger.info("Downloading Okapi sidecar JAR from %s", url)
-            self._stream_to_file(url, tmp_path, progress_callback)
+            self._stream_to_file(url, tmp_path, progress_callback,
+                                self.INSTALLER_SHA256_JAR_ONLY)
 
             # Atomic-ish replace once download completes.
             if jar_path.exists():
@@ -851,11 +966,16 @@ class OkapiSidecar:
             return False
 
     @staticmethod
-    def _stream_to_file(url: str, dest: Path, progress_callback) -> None:
+    def _stream_to_file(url: str, dest: Path, progress_callback,
+                        expected_sha256: str) -> None:
         """Stream a URL to disk, calling progress_callback if provided.
 
-        Raises on HTTP errors or network failures. dest is overwritten.
+        Raises on HTTP errors, network failures, or a file whose SHA-256
+        is not the one this version expects: the sidecar is a program we
+        run, so a swapped or damaged download must never be used. dest is
+        overwritten; the caller removes it on failure.
         """
+        digest = hashlib.sha256()
         with requests.get(url, stream=True, timeout=60) as resp:
             resp.raise_for_status()
             total = int(resp.headers.get("Content-Length", 0))
@@ -865,12 +985,17 @@ class OkapiSidecar:
                     if not chunk:
                         continue
                     f.write(chunk)
+                    digest.update(chunk)
                     downloaded += len(chunk)
                     if progress_callback:
                         try:
                             progress_callback(downloaded, total)
                         except Exception:
                             pass
+        if digest.hexdigest() != expected_sha256.lower():
+            raise ValueError(
+                f"Downloaded file does not match its expected SHA-256 "
+                f"(got {digest.hexdigest()}, expected {expected_sha256})")
 
     def _find_java(self) -> Optional[Path]:
         """Locate a Java runtime.  Prefers the bundled JRE."""

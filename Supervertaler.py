@@ -29321,6 +29321,32 @@ class SupervertalerQt(QMainWindow):
         if self.okapi_sidecar.is_running():
             return True
 
+        # Security gate: start() refuses pre-0.2.0 JARs (they listen on
+        # every network interface without a password). Tell the user how
+        # to fix it instead of failing silently.
+        if self.okapi_sidecar.version_too_old:
+            old = self.okapi_sidecar.installed_version_hint() or "an old"
+            self.log(f"⚠️ Okapi sidecar {old} was not started: it is "
+                     f"insecure. A v{self.okapi_sidecar.EXPECTED_VERSION} "
+                     f"JAR is required.")
+            QMessageBox.warning(
+                self,
+                self.tr("Okapi sidecar update required"),
+                self.tr(
+                    "The installed Okapi sidecar ({old}) is insecure and "
+                    "was not started: it listens on the network without a "
+                    "password.\n\n"
+                    "Replace the file okapi-sidecar.jar in the "
+                    "okapi-sidecar folder with version {new} from:\n"
+                    "{url}\n\n"
+                    "Import of DOCX, IDML, HTML and similar formats needs "
+                    "this sidecar."
+                ).format(old=old,
+                         new=self.okapi_sidecar.EXPECTED_VERSION,
+                         url=self.okapi_sidecar.INSTALLER_URL_JAR_ONLY),
+            )
+            return False
+
         # Path 2: installed but not running. Try to start it.
         if self.okapi_sidecar.is_installed():
             # Self-heal: a lazy-downloaded JAR left over from an older app
@@ -29367,14 +29393,15 @@ class SupervertalerQt(QMainWindow):
                 return True
             QMessageBox.critical(
                 self,
-                "Okapi sidecar failed to start",
-                "DOCX import requires the Okapi sidecar, but it failed "
-                "to start.\n\n"
-                "What to try:\n"
-                "• Restart Supervertaler.\n"
-                "• Check that port 8090 isn't taken by another app.\n"
-                "• Check the diagnostic log for errors mentioning "
-                "\"okapi sidecar\"."
+                self.tr("Okapi sidecar failed to start"),
+                self.tr(
+                    "DOCX import requires the Okapi sidecar, but it failed "
+                    "to start.\n\n"
+                    "What to try:\n"
+                    "• Restart Supervertaler.\n"
+                    "• Check the diagnostic log for errors mentioning "
+                    "\"okapi sidecar\"."
+                )
             )
             return False
 
@@ -48995,6 +49022,12 @@ class SupervertalerQt(QMainWindow):
                     version = self.okapi_sidecar.get_version() or "?"
                     self.log(f"✅ Okapi sidecar started (v{version}) – "
                              f"enhanced file filters available")
+                elif self.okapi_sidecar.version_too_old:
+                    old = self.okapi_sidecar.installed_version_hint() or "an old"
+                    self.log(f"⚠️ Okapi sidecar {old} was not started: it is "
+                             f"insecure. A v{self.okapi_sidecar.EXPECTED_VERSION} "
+                             f"JAR is required – see the diagnostic log for "
+                             f"where to get it")
                 else:
                     self.log("⚠️ Okapi sidecar failed to start – "
                              "lazy install flow will retry on first use")
