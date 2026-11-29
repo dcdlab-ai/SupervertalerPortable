@@ -6203,6 +6203,9 @@ class SupervertalerQt(QMainWindow):
         # TM Metadata Manager - needed for TM list in Superlookup
         from modules.tm_metadata_manager import TMMetadataManager
         self.tm_metadata_mgr = TMMetadataManager(self.db_manager, self.log)
+        # BATCH TM7.4.1: first display-name snapshot (main thread) — workers
+        # only ever read this dict, never the DB.
+        self._invalidate_tm_display_names()
 
 
         # Termbase Manager - needed for glossary AI injection
@@ -18652,6 +18655,9 @@ class SupervertalerQt(QMainWindow):
                 self.current_project.tm_settings['activated_tm_ids'] = \
                     tm_metadata_mgr.get_active_tm_ids(_import_project_id)
                 self.invalidate_translation_cache(smart_invalidation=False)
+                # BATCH TM7.4.1: a TM was just created — refresh the name
+                # snapshot so workers resolve the new tm_id immediately.
+                self._invalidate_tm_display_names()
         else:
             # Use existing TM
             target_tm_id = tm_combo.currentData()
@@ -18866,48 +18872,71 @@ class SupervertalerQt(QMainWindow):
             traceback.print_exc()
             QMessageBox.critical(self, "Import Error", f"Failed to import TMX:\n\n{str(e)}")
 
-    # BATCH TM7.4: display-name cache for TM signatures. tm_database.tm_metadata
-    # stays empty (it is never populated), so every match-panel path fell back
-    # to the tm_id slug ("muse_glimmer_30b_backup" instead of the TM's name
-    # "muse-glimmer-30b_backup"). This cache is (re)filled from
-    # tm_metadata_mgr.get_all_tms() at most once per render burst and is
-    # invalidated by _invalidate_tm_display_names() on rename/create/delete.
+    # BATCH TM7.4 (amended by TM7.4.1): display-name snapshot for TM
+    # signatures. tm_database.tm_metadata stays empty (it is never
+    # populated), so every match-panel path fell back to the tm_id slug
+    # ("muse_glimmer_30b_backup" instead of the TM's name
+    # "muse-glimmer-30b_backup").
+    #
+    # TM7.4.1: the snapshot is built ONLY on the main thread (worker
+    # threads must never touch the main-thread sqlite connection — the
+    # prefetch worker used to trip "SQLite objects created in a thread"
+    # inside get_all_tms() and poison the cache/missing-set with slugs).
+    # Workers read the plain dict without any DB access; the Match Panel
+    # render (main thread) stays the display authority.
     _tm_display_name_cache = None
     _tm_display_name_missing = set()
 
     def _invalidate_tm_display_names(self):
-        """Drop the TM display-name cache (called after any TM metadata change)."""
-        SupervertalerQt._tm_display_name_cache = None
+        """Rebuild the TM display-name snapshot (main thread only).
+
+        The snapshot is replaced atomically: on failure the previous
+        snapshot stays, and the missing-set is only refreshed after a
+        SUCCESSFUL rebuild (1.2) — an exception must never turn every id
+        into a "known miss".
+        """
+        cache = {}
+        mgr = getattr(self, 'tm_metadata_mgr', None)
+        if mgr is not None:
+            try:
+                for tm in (mgr.get_all_tms() or []):
+                    cache[tm.get('tm_id')] = tm.get('name') or tm.get('tm_id')
+            except Exception as e:
+                # keep the previous snapshot; workers keep serving it
+                self.log(f"⚠️ TM display-name snapshot refresh skipped: {e}")
+                return
+        SupervertalerQt._tm_display_name_cache = cache
         SupervertalerQt._tm_display_name_missing.clear()
 
-    def _tm_display_name(self, tm_id, default=None):
+    def _tm_display_name(self, tm_id, default=None, allow_refresh=True):
         """The user-visible TM name (translation_memories.name) for a tm_id slug.
 
         Falls back to the slug itself when the TM is unknown (deleted TM,
         legacy rows, or no metadata manager yet). No per-cell DB queries:
-        one get_all_tms() read per cache generation; an unknown tm_id
-        triggers ONE refresh (covers TMs created through other code paths,
-        e.g. direct managers) before falling back.
+        the snapshot is rebuilt by _invalidate_tm_display_names() on the
+        main thread only; with allow_refresh=False (WORKER THREADS —
+        prefetch etc.) this is a pure dict read, no DB access and no
+        poisoning of the missing-set (1.1).
         """
         if not tm_id:
             return default or tm_id or ''
         cache = SupervertalerQt._tm_display_name_cache
-        missing = SupervertalerQt._tm_display_name_missing
-        if cache is None or (tm_id not in cache and cache and tm_id not in missing):
-            cache = {}
-            mgr = getattr(self, 'tm_metadata_mgr', None)
-            if mgr is not None:
-                try:
-                    for tm in (mgr.get_all_tms() or []):
-                        cache[tm.get('tm_id')] = tm.get('name') or tm.get('tm_id')
-                except Exception:
-                    pass
-            SupervertalerQt._tm_display_name_cache = cache
-            if cache and tm_id not in cache:
-                # Remember the miss so a deleted/unknown TM costs one
-                # refresh, not one per render.
-                missing.add(tm_id)
-        return cache.get(tm_id) or default or tm_id
+        if cache is None and allow_refresh:
+            self._invalidate_tm_display_names()
+            cache = SupervertalerQt._tm_display_name_cache
+        name = cache.get(tm_id) if cache else None
+        if name:
+            return name
+        if allow_refresh and not (cache is not None
+                                  and tm_id in SupervertalerQt._tm_display_name_missing):
+            # Main thread only: a genuinely unknown id is remembered so a
+            # deleted TM costs one rebuild, not one per render.
+            self._invalidate_tm_display_names()
+            cache = SupervertalerQt._tm_display_name_cache
+            name = cache.get(tm_id) if cache else None
+            if not name and cache is not None:
+                SupervertalerQt._tm_display_name_missing.add(tm_id)
+        return name or default or tm_id
 
     @staticmethod
     def _tm_from_row(tm_metadata_mgr, tm_table, selected_row):
@@ -26881,6 +26910,12 @@ class SupervertalerQt(QMainWindow):
                     if hasattr(self, 'tm_tab_refresh_callback'):
                         self.tm_tab_refresh_callback()
 
+                    # BATCH TM7.4.1: rebuild the TM display-name snapshot NOW
+                    # (main thread, right after any TM restore) so the prefetch
+                    # worker that may start on the next click reads a ready map
+                    # instead of touching the DB itself.
+                    self._invalidate_tm_display_names()
+
             # Restore activated termbases for this project
             if hasattr(self, 'termbase_mgr') and self.termbase_mgr and self.current_project:
                 project_id = self.current_project.id if hasattr(self.current_project, 'id') else None
@@ -28176,8 +28211,9 @@ class SupervertalerQt(QMainWindow):
                 if exact:
                     # BATCH TM7.4: real TM name (tm_metadata is never
                     # populated; the old fallback showed the tm_id slug).
+                    # TM7.4.1: worker thread — pure dict read, NO DB access.
                     _tmid = exact.get('tm_id', '')
-                    tm_name = self._tm_display_name(_tmid)
+                    tm_name = self._tm_display_name(_tmid, allow_refresh=False)
                     matches_dict["TM"].append(TranslationMatch(
                         source=exact.get('source_text', ''),
                         target=exact.get('target_text', ''),
