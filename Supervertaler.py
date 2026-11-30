@@ -1513,11 +1513,10 @@ class ReadOnlyGridTextEditor(QTextEdit):
 
         super().keyPressEvent(event)
     
-    def _handle_quick_add_to_glossary_priority(self, priority: int):
-        """Обработка Alt+Вверх/Вниз: быстрое добавление выбранных терминов в глоссарий Проекта/Фона (без диалога)."""
-        main_window = self._get_main_window()
-        if main_window and hasattr(main_window, '_quick_add_term_with_priority'):
-            main_window._quick_add_term_with_priority(priority)
+    # U2.0: a first, simpler copy of _handle_quick_add_to_glossary_priority
+    # used to be defined here and was silently shadowed by the fuller one
+    # below (selection validation + invisible-marker stripping). The dead
+    # copy is removed.
 
     def _get_main_window(self):
         """Получить главное окно приложения, поднимаясь по иерархии родителей."""
@@ -1896,12 +1895,13 @@ class ReadOnlyGridTextEditor(QTextEdit):
         
         # Let base class handle all other events
         return super().event(event)
-    
-    def keyPressEvent(self, event):
-        """Переопределение для обработки прочих клавиш (Tab обрабатывается в event())."""
-        # All keys: Handle normally (Tab already handled in event())
-        super().keyPressEvent(event)
-    
+
+    # U2.0 (upstream 1.10.381): a second, empty copy of keyPressEvent used to
+    # be defined further down in this class and silently replaced the real
+    # one above — copy from a source cell then carried the "·" invisible
+    # markers, Ctrl+Left/Right did not jump words when spaces were shown,
+    # and F2 ephemeral source editing never fired. The dead stub is removed.
+
     def sizeHint(self):
         """Вернуть компактный размер по содержимому."""
         doc = self.document()
@@ -2241,15 +2241,11 @@ class ReadOnlyGridTextEditor(QTextEdit):
                 cursor.setPosition(end, cursor.MoveMode.KeepAnchor)
                 self.setTextCursor(cursor)
 
-    def _get_main_window(self):
-        """Получить главное окно приложения, поднимаясь по иерархии родителей."""
-        if not self.parent():
-            return None
-        main_window = self.parent()
-        while main_window and not hasattr(main_window, 'go_to_first_segment'):
-            main_window = main_window.parent()
-        return main_window
-    
+    # U2.0: a second, simpler copy of _get_main_window used to be defined
+    # here and silently replaced the robust one near the top of the class
+    # (table_widget/table_ref aware, per its comment). The duplicate is
+    # removed; the robust version now runs.
+
     def focusInEvent(self, event):
         """Выделять текст при получении фокуса для удобного копирования и инициировать выбор строки."""
         super().focusInEvent(event)
@@ -7689,7 +7685,10 @@ class SupervertalerQt(QMainWindow):
             "on export."
         ))
         import_document_action.triggered.connect(self.import_document)
-        import_document_action.setShortcut("Ctrl+O")
+        # U2.0 (upstream 1.10.374): Ctrl+O belonged to both Open Project and
+        # Import Document — Qt could not choose, so pressing it did nothing.
+        # Import Document moves to Ctrl+Shift+O; Ctrl+O opens a project again.
+        import_document_action.setShortcut("Ctrl+Shift+O")
         import_menu.addAction(import_document_action)
 
         import_txt_action = QAction(self.tr("&Text / Markdown File (TXT, MD)..."), self)
@@ -13337,7 +13336,12 @@ class SupervertalerQt(QMainWindow):
             self._sync_grid_targets_to_segments(segments)
         except Exception as _sync_exc:
             self.log(f"⚠️ Bilingual export: grid→segment sync skipped: {_sync_exc}")
-        
+
+        # U2.0 (upstream 1.10.374): document order, not grid order —
+        # sorting the grid mutates current_project.segments.
+        from modules.models import document_order_key
+        segments = sorted(segments, key=document_order_key)
+
         # Determine default filename
         project_name = getattr(self.current_project, 'name', 'project')
         if hasattr(self, 'current_project_path') and self.current_project_path:
@@ -16415,16 +16419,44 @@ class SupervertalerQt(QMainWindow):
             if not source_item:
                 return
 
-            term_id = source_item.data(Qt.ItemDataRole.UserRole)
-            if not term_id:
-                return
-
             source = terms_table.item(row, 0).text() if terms_table.item(row, 0) else ""
             target = terms_table.item(row, 1).text() if terms_table.item(row, 1) else ""
             domain = terms_table.item(row, 2).text() if terms_table.item(row, 2) else ""
             notes = terms_table.item(row, 3).text() if terms_table.item(row, 3) else ""
             project = terms_table.item(row, 4).text() if terms_table.item(row, 4) else ""
             client = terms_table.item(row, 5).text() if terms_table.item(row, 5) else ""
+
+            term_id = source_item.data(Qt.ItemDataRole.UserRole)
+
+            if not term_id:
+                # U2.0 (upstream 1.10.376): pending row from "+ Add Term".
+                # INSERT only when BOTH fields are filled — an empty term
+                # never reaches the database. Until then the row stays
+                # editable and purely local.
+                if not (source.strip() and target.strip()):
+                    return
+                try:
+                    self.db_manager.cursor.execute(
+                        """INSERT INTO termbase_terms
+                           (termbase_id, source_term, target_term, priority, domain,
+                            notes, project, client, forbidden)
+                           VALUES (CAST(? AS TEXT), ?, ?, 50, ?, ?, ?, ?, 0)""",
+                        (current_terms_tb_id[0], source, target, domain,
+                         notes, project, client)
+                    )
+                    self.db_manager.connection.commit()
+                    source_item.setData(
+                        Qt.ItemDataRole.UserRole,
+                        self.db_manager.cursor.lastrowid)
+                    # Clear termbase cache
+                    with self.termbase_cache_lock:
+                        self.termbase_cache.clear()
+                    self.log(f"✓ Added term: '{source}' → '{target}'")
+                    # Update the term count in the termbase list
+                    refresh_termbase_list()
+                except Exception as e:
+                    QMessageBox.warning(self, "Error", f"Failed to add term: {e}")
+                return
 
             try:
                 # v1.10.74: bump modified_date so the snapshot-gated
@@ -16459,33 +16491,69 @@ class SupervertalerQt(QMainWindow):
         add_term_btn.setEnabled(False)
         
         def add_new_term():
-            """Добавляет новый пустой терм в текущую терминологию."""
+            """Добавляет строку нового терма для заполнения.
+
+            U2.0 (upstream 1.10.376): до фикса кнопка сразу писала в БД ПУСТОЙ
+            термин ('', '') — пустые строки копились в базе, а ввод шёл в уже
+            сохранённую запись. Теперь кнопка лишь добавляет незаполненную
+            строку; INSERT происходит в save_term_edit, только когда
+            заполнены И source, И target (пустой термин в базу не попадает).
+            """
             if current_terms_tb_id[0] is None:
                 return
-            
+
             try:
-                # Don't specify id - let SQLite auto-generate it (INTEGER PRIMARY KEY AUTOINCREMENT)
-                self.db_manager.cursor.execute(
-                    """INSERT INTO termbase_terms (termbase_id, source_term, target_term, priority, domain, notes, project, client, forbidden) 
-                       VALUES (CAST(? AS TEXT), '', '', 50, '', '', '', '', 0)""",
-                    (current_terms_tb_id[0],)
-                )
-                self.db_manager.connection.commit()
-                
-                # Reload terms and refresh termbase list
-                for row in range(termbase_table.rowCount()):
-                    name_item = termbase_table.item(row, 1)
-                    if name_item and name_item.data(Qt.ItemDataRole.UserRole) == current_terms_tb_id[0]:
-                        load_terms_for_termbase(current_terms_tb_id[0], name_item.text())
-                        break
-                refresh_termbase_list()
-                
-                # Select the new row for editing
-                terms_table.setCurrentCell(terms_table.rowCount() - 1, 0)
-                terms_table.editItem(terms_table.item(terms_table.rowCount() - 1, 0))
-                
+                row = terms_table.rowCount()
+                terms_table.blockSignals(True)
+                terms_table.insertRow(row)
+
+                # Source term — pending row: no DB id yet (UserRole = None)
+                source_item = QTableWidgetItem("")
+                source_item.setData(Qt.ItemDataRole.UserRole, None)
+                terms_table.setItem(row, 0, source_item)
+
+                for col in range(1, 6):
+                    terms_table.setItem(row, col, QTableWidgetItem(""))
+
+                forbidden_checkbox = CheckmarkCheckBox()
+                forbidden_checkbox.setToolTip(self.tr("Mark term as forbidden (do not use)"))
+                # id is only known after the INSERT (first edit) — resolve at
+                # toggle time and skip while the row is still pending.
+                forbidden_checkbox.toggled.connect(
+                    lambda checked, item=source_item: (
+                        item.data(Qt.ItemDataRole.UserRole) is not None
+                        and save_forbidden_state(item.data(Qt.ItemDataRole.UserRole), checked)))
+                terms_table.setCellWidget(row, 6, forbidden_checkbox)
+
+                created_item = QTableWidgetItem("")
+                created_item.setFlags(created_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                terms_table.setItem(row, 7, created_item)
+
+                delete_btn = QPushButton("🗑")
+                delete_btn.setFixedSize(24, 24)
+                delete_btn.setToolTip(self.tr("Remove this unsaved row"))
+                delete_btn.setStyleSheet("QPushButton { border: none; } QPushButton:hover { background-color: #ffcccc; }")
+                delete_btn.clicked.connect(
+                    lambda checked, item=source_item: _remove_pending_row(item))
+                terms_table.setCellWidget(row, 8, delete_btn)
+                terms_table.blockSignals(False)
+
+                terms_table.setCurrentCell(row, 0)
+                terms_table.editItem(source_item)
+
             except Exception as e:
+                terms_table.blockSignals(False)
                 QMessageBox.warning(self, "Error", f"Failed to add term: {e}")
+
+        def _remove_pending_row(source_item):
+            """Убирает незаполненную (ещё не сохранённую) строку из таблицы."""
+            try:
+                row = source_item.row()
+                terms_table.blockSignals(True)
+                terms_table.removeRow(row)
+                terms_table.blockSignals(False)
+            except Exception:
+                terms_table.blockSignals(False)
         
         add_term_btn.clicked.connect(add_new_term)
         terms_btn_layout.addWidget(add_term_btn)
@@ -24682,6 +24750,15 @@ class SupervertalerQt(QMainWindow):
         view_mode_group.addButton(tags_btn, 1)
         view_mode_layout.addWidget(tags_btn)
 
+        # U2.0 (upstream 1.10.378): in a narrow window the three buttons were
+        # squeezed until their labels were cut off ("YSIWY", "ompac"). Each
+        # keeps the width its label needs.
+        from PyQt6.QtWidgets import QSizePolicy as _QSP
+        for _vm_btn in (wysiwyg_btn, compact_btn, tags_btn):
+            _vm_btn.ensurePolished()
+            _vm_btn.setMinimumWidth(_vm_btn.sizeHint().width())
+            _vm_btn.setSizePolicy(_QSP.Policy.Minimum, _QSP.Policy.Fixed)
+
         toolbar_layout.addWidget(view_mode_container)
 
         # Store references for keyboard shortcut and programmatic access
@@ -25534,6 +25611,14 @@ class SupervertalerQt(QMainWindow):
         """Создаёт сетку перевода (QTableWidget)."""
         self.table = QTableWidget()
         set_help_topic(self.table, HelpTopics.TRANSLATION_GRID)
+
+        # U2.0 (upstream 1.10.382): the grid scrolled a whole row at a time,
+        # so a segment taller than the window couldn't be scrolled through —
+        # the view jumped from its top to the next segment. Pixel scrolling
+        # (as Trados does) lets the user stop anywhere inside a long segment.
+        from PyQt6.QtWidgets import QAbstractItemView as _QAIV
+        self.table.setVerticalScrollMode(_QAIV.ScrollMode.ScrollPerPixel)
+        self.table.setHorizontalScrollMode(_QAIV.ScrollMode.ScrollPerPixel)
 
         # Configure columns
         self.table.setColumnCount(5)
@@ -26577,7 +26662,12 @@ class SupervertalerQt(QMainWindow):
         QApplication.instance().quit()
 
     def closeEvent(self, event):
-        """Обрабатывает закрытие приложения — очистка процессов горячих клавиш."""
+        """Обрабатывает закрытие окна (U2.0: единый closeEvent — до батча их
+        было два, и второй молча заменял первый: не работал close-to-tray,
+        не останавливался pynput-менеджер и не вызывался QApplication.quit(),
+        из-за чего процесс оставался висеть после закрытия окна — апстрим
+        1.10.373 чинил ровно это)."""
+        # ── Close-to-tray (from the first definition) ──
         # Закрытие в трей: прячем окно вместо выхода, если только меню трея
         # явно не запросило выход. Пропускается, если значок трея не инициализировался.
         if (not getattr(self, "_really_quit", False)
@@ -26602,6 +26692,42 @@ class SupervertalerQt(QMainWindow):
                     self._save_settings_section("ui", prefs)
                 return
 
+        # ── Unsaved changes (from the second definition) ──
+        if self.project_modified:
+            reply = QMessageBox.question(
+                self,
+                "Unsaved Changes",
+                "You have unsaved changes. Do you want to save before closing?",
+                QMessageBox.StandardButton.Save |
+                QMessageBox.StandardButton.Discard |
+                QMessageBox.StandardButton.Cancel
+            )
+
+            if reply == QMessageBox.StandardButton.Save:
+                self.save_project()
+                if self.project_modified:
+                    # Сохранение не состоялось (например, пользователь отменил
+                    # диалог Save As) — окно не закрываем, изменения не теряем
+                    # (upstream 1.10.373: Save → отмена Save As больше не
+                    # закрывает окно с потерей правок).
+                    event.ignore()
+                    return
+                self._stop_okapi_sidecar()
+                self._close_detached_log_windows()
+                event.accept()
+            elif reply == QMessageBox.StandardButton.Discard:
+                self._stop_okapi_sidecar()
+                self._close_detached_log_windows()
+                event.accept()
+            else:
+                event.ignore()
+                return
+        else:
+            self._stop_okapi_sidecar()
+            self._close_detached_log_windows()
+            event.accept()
+
+        # ── Hotkey cleanup + explicit quit (from the first definition) ──
         try:
             if hasattr(self, 'lookup_tab'):
                 # Освобождаем менеджер горячих клавиш pynput (кроссплатформенный)
@@ -26615,8 +26741,6 @@ class SupervertalerQt(QMainWindow):
         except Exception as e:
             print(f"[Superlookup] Error during hotkey cleanup: {e}")
 
-        # Принимаем событие закрытия.
-        event.accept()
         # Потому что _setup_tray_icon переключил setQuitOnLastWindowClosed в False
         # (so dialogs / hidden windows wouldn't terminate the app), we need
         # to ask Qt to quit explicitly when close-to-tray is OFF – otherwise
@@ -27130,6 +27254,38 @@ class SupervertalerQt(QMainWindow):
             QMessageBox.critical(self, "Encoding Error", error_msg)
             self.log(f"✗ Encoding error loading project: {e}")
         except Exception as e:
+            # U2.0 (upstream 1.10.374, issue #228): восстановление. Если рядом
+            # лежит разобираемая копия <проект>.svproj.bak — предлагаем открыть
+            # её; следующее сохранение заменит повреждённый файл (путь остаётся
+            # исходным .svproj, не .bak).
+            _bak_path = file_path + '.bak'
+            _bak_ok = False
+            if os.path.exists(_bak_path):
+                try:
+                    with open(_bak_path, 'r', encoding='utf-8') as _f:
+                        json.load(_f)
+                    _bak_ok = True
+                except Exception:
+                    _bak_ok = False
+            if _bak_ok:
+                from datetime import datetime as _dt
+                _bak_time = _dt.fromtimestamp(os.path.getmtime(_bak_path)).strftime('%Y-%m-%d %H:%M')
+                _reply = QMessageBox.question(
+                    self, self.tr("Damaged Project File"),
+                    self.tr('The project file could not be opened:\n{0}\n\n'
+                            'A backup copy saved {1} is available.\n\n'
+                            'Open the backup copy?').format(str(e), _bak_time),
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+                if _reply == QMessageBox.StandardButton.Yes:
+                    self.log(f"✓ Opening backup copy {_bak_path} "
+                             f"(original could not be opened: {e})")
+                    self.load_project(_bak_path)
+                    # Следующее сохранение должно заменить ПОВРЕЖДЁННЫЙ файл,
+                    # а не .bak — возвращаем исходный путь.
+                    if getattr(self, 'current_project', None) is not None:
+                        self.project_file_path = file_path
+                        self.project_modified = True
+                    return
             # Self-heal: a recent entry that can't be parsed (e.g. a non-project
             # file that slipped into the list, or a corrupt/empty file) is
             # dropped from the recent list so it stops erroring on every click.
@@ -27519,6 +27675,24 @@ class SupervertalerQt(QMainWindow):
             # fired — harmless but wasteful.
             try:
                 self._termbase_db_last_snapshot = self._snapshot_termbase_db_state()
+            except Exception:
+                pass
+
+            # U2.0 (upstream 1.10.382): the terms changed (a term added,
+            # edited, deleted, a termbase ticked or loaded) — drop EVERY
+            # remembered per-segment copy of term matches. TermLens, the
+            # source highlighting and the match panes all ask the in-memory
+            # index now; clearing here (the one place every term-change path
+            # goes through) removes the stale "second copy" that used to
+            # leave "No matches" on looked-ahead segments until F5.
+            try:
+                with self.termbase_cache_lock:
+                    self.termbase_cache.clear()
+            except Exception:
+                pass
+            try:
+                with self.translation_matches_cache_lock:
+                    self.translation_matches_cache.clear()
             except Exception:
                 pass
 
@@ -28689,27 +28863,59 @@ class SupervertalerQt(QMainWindow):
 
             # ВАЖНО: сегменты всегда сохраняются в исходном порядке документа, а не в отсортированном
             # Сохраняем текущее состояние сортировки и временно восстанавливаем исходный порядок
-            current_sort_state = getattr(self, 'current_sort', None)
             current_segments = self.current_project.segments.copy()  # Сохраняем текущий (возможно, отсортированный) порядок
 
-            # Восстанавливаем исходный порядок для сохранения
-            if hasattr(self, '_original_segment_order') and self._original_segment_order:
-                self.current_project.segments = self._original_segment_order.copy()
+            try:
+                # Восстанавливаем исходный порядок для сохранения
+                if hasattr(self, '_original_segment_order') and self._original_segment_order:
+                    self.current_project.segments = self._original_segment_order.copy()
 
-            # Очистка: убираем маркеры отображения Show-Invisibles, которые
-            # не должны попадать в сохраняемый файл. Двойная страховка;
-            # the markers should already be absent from segment.target, but if
-            # any slipped through (e.g. from a race between textChanged and the
-            # grid refresh), we catch them here at save time.
-            for seg in self.current_project.segments:
-                if seg.target:
-                    seg.target = strip_invisible_markers(seg.target)
+                # Очистка: убираем маркеры отображения Show-Invisibles, которые
+                # не должны попадать в сохраняемый файл. Двойная страховка;
+                # the markers should already be absent from segment.target, but if
+                # any slipped through (e.g. from a race between textChanged and the
+                # grid refresh), we catch them here at save time.
+                for seg in self.current_project.segments:
+                    if seg.target:
+                        seg.target = strip_invisible_markers(seg.target)
 
-            with open(file_path, 'w', encoding='utf-8') as f:
-                json.dump(self.current_project.to_dict(), f, indent=2, ensure_ascii=False)
+                # U2.0 (upstream 1.10.374, issue #228): сохранение «всё-или-ничего».
+                # Пишем во временный файл рядом, затем заменяем им .svproj одним
+                # os.replace — сбой посреди записи (полный диск, крэш) оставляет
+                # прежний проект нетронутым. Копия <проект>.svproj.bak хранит
+                # ПРЕДЫДЩУЮ УСПЕШНУЮ сохранённую версию (повреждённый файл .bak
+                # не перезаписывает). Формат .svproj не меняется.
+                tmp_path = file_path + '.tmp'
+                with open(tmp_path, 'w', encoding='utf-8') as f:
+                    json.dump(self.current_project.to_dict(), f, indent=2, ensure_ascii=False)
+                    f.flush()
+                    os.fsync(f.fileno())
 
-            # Restore the current (sorted) order after saving
-            self.current_project.segments = current_segments
+                bak_path = file_path + '.bak'
+                if os.path.exists(file_path):
+                    try:
+                        with open(file_path, 'r', encoding='utf-8') as _check:
+                            json.load(_check)  # только разбираемый файл может стать .bak
+                        import shutil as _shutil
+                        _shutil.copy2(file_path, bak_path)
+                    except Exception:
+                        pass  # текущий файл повреждён — прежний .bak сохраняем
+
+                # os.replace атомарен на том же томе; повтор при удержании файла
+                # антивирусом/синхронизацией — ждём секунду, как в апстриме.
+                import time as _time
+                for _attempt in range(3):
+                    try:
+                        os.replace(tmp_path, file_path)
+                        break
+                    except OSError:
+                        if _attempt == 2:
+                            raise
+                        _time.sleep(1.0)
+            finally:
+                # Restore the current (sorted) order after saving (also on failure —
+                # грид сохраняет свою сортировку, проект остаётся «изменённым»).
+                self.current_project.segments = current_segments
             
             self.project_modified = False
             self.update_window_title()
@@ -30321,10 +30527,18 @@ class SupervertalerQt(QMainWindow):
         (при сортировке грида внутри абзаца поведение прежнее — блоки
         paragraph_id идут подряд).
 
+        U2.0 (upstream 1.10.374): вход сначала выстраивается в порядок
+        ДОКУМЕНТА (modules.models.document_order_key), а не в порядок списка
+        сегментов — сортировка грида мутирует current_project.segments, и
+        без этого TXT/Tagged Text выходили в отсортированном порядке, а
+        ячейки одной строки таблицы собирались в произвольных колонках.
+
         Возвращает список элементов:
           ('para', paragraph_id, [сегменты группы]) — обычный абзац;
           ('table', (file_id, table_idx, row), [сегменты-ячейки], is_header).
         """
+        from modules.models import document_order_key
+        segments = sorted(segments, key=document_order_key)
         paras = {}
         table_rows = {}
         order = []  # ('para'|'table', ключ группы)
@@ -30847,7 +31061,10 @@ class SupervertalerQt(QMainWindow):
                 QMessageBox.warning(self, "No Project", "Please open a project with segments first")
                 return
             
-            segments = list(self.current_project.segments)
+            # U2.0 (upstream 1.10.374): document order, not grid order —
+            # sorting the grid mutates current_project.segments.
+            from modules.models import document_order_key
+            segments = sorted(self.current_project.segments, key=document_order_key)
             
             # Get language codes
             source_lang = self.current_project.source_lang or "Source"
@@ -32112,6 +32329,13 @@ class SupervertalerQt(QMainWindow):
 
         from modules.simple_segmenter import join_segments
 
+        # U2.0 (upstream 1.10.374): document order before groupby — the grid
+        # sort mutates current_project.segments, and itertools.groupby only
+        # merges CONSECUTIVE keys, so a sorted order duplicated every
+        # paragraph of a multi-file plain-text/Markdown export.
+        from modules.models import document_order_key
+        segments = sorted(segments, key=document_order_key)
+
         with open(output_path, 'w', encoding='utf-8') as f:
             for _para_id, group in groupby(segments, key=lambda s: s.paragraph_id):
                 parts = []
@@ -32322,6 +32546,11 @@ class SupervertalerQt(QMainWindow):
         
         doc = Document()
         
+        # U2.0 (upstream 1.10.374): document order, not grid order —
+        # sorting the grid mutates current_project.segments.
+        from modules.models import document_order_key
+        segments = sorted(segments, key=document_order_key)
+
         # Add header
         header = doc.add_paragraph()
         header.add_run(f"Bilingual Export - {len(segments)} segments").bold = True
@@ -32774,6 +33003,11 @@ class SupervertalerQt(QMainWindow):
                 self._sync_grid_targets_to_segments(segments)
             except Exception:
                 pass
+
+            # U2.0 (upstream 1.10.374): document order, not grid order —
+            # sorting the grid mutates current_project.segments.
+            from modules.models import document_order_key
+            segments = sorted(segments, key=document_order_key)
 
             # ── Options dialog ──────────────────────────────────────────────
             dialog = QDialog(self)
@@ -37846,60 +38080,47 @@ class SupervertalerQt(QMainWindow):
                     tb_dict = self.termbase_cache.get(segment_id, {})
 
                 if not tb_dict:
-                    # Резервно берём из translation_matches_cache
-                    with self.translation_matches_cache_lock:
-                        cached_matches = self.translation_matches_cache.get(segment_id)
-                    if cached_matches:
-                        cached_tb = cached_matches.get("Termbases", [])
-                        if cached_tb:
-                            for match in cached_tb:
-                                term_id = match.metadata.get('term_id') if match.metadata else None
-                                key = term_id if term_id is not None else match.source
-                                tb_dict[key] = {
-                                    'source': match.source,
-                                    'translation': match.target,
-                                    'ranking': match.metadata.get('ranking', 0) if match.metadata else 0,
-                                    'is_project_termbase': match.metadata.get('is_project_termbase', False) if match.metadata else False,
-                                    'forbidden': match.metadata.get('forbidden', False) if match.metadata else False,
-                                    'termbase_name': match.metadata.get('termbase_name', '') if match.metadata else '',
-                                    'notes': match.metadata.get('notes', '') if match.metadata else '',
-                                    'term_id': term_id,
-                                    'termbase_id': match.metadata.get('termbase_id') if match.metadata else None,
-                                }
-                            if tb_dict:
-                                with self.termbase_cache_lock:
-                                    self.termbase_cache[segment_id] = tb_dict
+                    # U2.0 (upstream 1.10.382): highlighting asks the same
+                    # single source as TermLens — the in-memory index. The
+                    # old fallback read the "Termbases" copy remembered in
+                    # translation_matches_cache, which did not follow term
+                    # changes (stale highlight until F5).
+                    try:
+                        tb_dict = self.find_termbase_matches_in_source(segment.source) or {}
+                    except Exception:
+                        tb_dict = {}
 
                 if tb_dict:
                     self.highlight_source_with_termbase(current_row, segment.source, tb_dict)
-                else:
-                    # Кэша нет — выполняем свежий (дешёвый) поиск только по терминологии
-                    fresh_tb = self.find_termbase_matches_in_source(segment.source)
-                    if fresh_tb:
-                        self.highlight_source_with_termbase(current_row, segment.source, fresh_tb)
 
             # --- Обновление панели TermLens ---
             if self.current_project and (
                 (hasattr(self, 'termlens_widget') and self.termlens_widget) or
                 (hasattr(self, 'termlens_widget_match') and self.termlens_widget_match)
             ):
-                termbase_matches = []
-                with self.translation_matches_cache_lock:
-                    tv_cached = self.translation_matches_cache.get(segment_id)
-                if tv_cached:
-                    termbase_matches = [
-                        {
-                            'source_term': match.source,
-                            'target_term': match.target,
-                            'termbase_name': match.metadata.get('termbase_name', '') if match.metadata else '',
-                            'ranking': match.metadata.get('ranking', 0) if match.metadata else 0,
-                            'is_project_termbase': match.metadata.get('is_project_termbase', False) if match.metadata else False,
-                            'term_id': match.metadata.get('term_id') if match.metadata else None,
-                            'termbase_id': match.metadata.get('termbase_id') if match.metadata else None,
-                            'notes': match.metadata.get('notes', '') if match.metadata else ''
-                        }
-                        for match in tv_cached.get("Termbases", [])
-                    ]
+                # U2.0 (upstream 1.10.382): TermLens reads a segment's terms
+                # from ONE place — the in-memory termbase index — instead of
+                # the "Termbases" copy remembered in translation_matches_cache
+                # by the look-ahead worker. That copy didn't follow term
+                # changes (termbase ticked, term added/deleted), so segments
+                # already looked ahead to showed an old/empty term list until
+                # F5 — most visible on segments with a TM match, because those
+                # are the ones the look-ahead remembers.
+                fresh_tb = self.find_termbase_matches_in_source(segment.source) or {}
+                termbase_matches = [
+                    {
+                        'source_term': match_data.get('source', ''),
+                        'target_term': match_data.get('translation', ''),
+                        'termbase_name': match_data.get('termbase_name', ''),
+                        'ranking': match_data.get('ranking', 0),
+                        'is_project_termbase': match_data.get('is_project_termbase', False),
+                        'term_id': match_data.get('term_id'),
+                        'termbase_id': match_data.get('termbase_id'),
+                        'notes': match_data.get('notes', '')
+                    }
+                    for match_data in fresh_tb.values()
+                    if isinstance(match_data, dict)
+                ]
 
                 nt_matches = self.find_nt_matches_in_source(segment.source)
                 status_hint = self._get_termbase_status_hint()
@@ -38132,19 +38353,28 @@ class SupervertalerQt(QMainWindow):
                     # 🔄 Обновляем TermLens кэшированными совпадениями терминологии (всегда, даже пустыми)
                     if self.current_project and ((hasattr(self, 'termlens_widget') and self.termlens_widget) or (hasattr(self, 'termlens_widget_match') and self.termlens_widget_match)):
                         try:
-                            # Преобразуем объекты TranslationMatch в формат словарей для termlens
+                            # U2.0 (upstream 1.10.382): the TERMS come from the
+                            # single source (in-memory index), not from the
+                            # look-ahead cache — a segment with a 100% TM match
+                            # is exactly what the look-ahead remembers, so its
+                            # cached term list went stale after any term
+                            # change and TermLens showed "No matches" until F5.
+                            # TM/MT/LLM still come from the cache below.
+                            with self._pcs("find_termbase_matches_in_source (cache-hit)"):
+                                fresh_tb = self.find_termbase_matches_in_source(segment.source) or {}
                             termbase_matches = [
                                 {
-                                    'source_term': match.source,
-                                    'target_term': match.target,
-                                    'termbase_name': match.metadata.get('termbase_name', '') if match.metadata else '',
-                                    'ranking': match.metadata.get('ranking', 0) if match.metadata else 0,
-                                    'is_project_termbase': match.metadata.get('is_project_termbase', False) if match.metadata else False,
-                                    'term_id': match.metadata.get('term_id') if match.metadata else None,
-                                    'termbase_id': match.metadata.get('termbase_id') if match.metadata else None,
-                                    'notes': match.metadata.get('notes', '') if match.metadata else ''
+                                    'source_term': match_data.get('source', ''),
+                                    'target_term': match_data.get('translation', ''),
+                                    'termbase_name': match_data.get('termbase_name', ''),
+                                    'ranking': match_data.get('ranking', 0),
+                                    'is_project_termbase': match_data.get('is_project_termbase', False),
+                                    'term_id': match_data.get('term_id'),
+                                    'termbase_id': match_data.get('termbase_id'),
+                                    'notes': match_data.get('notes', '')
                                 }
-                                for match in cached_matches.get("Termbases", [])
+                                for match_data in fresh_tb.values()
+                                if isinstance(match_data, dict)
                             ]
                             # Также берём NT-совпадения (свежие, не из кэша — они могли измениться)
                             with self._pcs("find_nt_matches_in_source (cache-hit)"):
@@ -48953,34 +49183,11 @@ class SupervertalerQt(QMainWindow):
 
         dialog.exec()
     
-    def closeEvent(self, event):
-        """Обрабатывает событие закрытия окна."""
-        # Проверяем несохранённые изменения проекта
-        if self.project_modified:
-            reply = QMessageBox.question(
-                self,
-                "Unsaved Changes",
-                "You have unsaved changes. Do you want to save before closing?",
-                QMessageBox.StandardButton.Save |
-                QMessageBox.StandardButton.Discard |
-                QMessageBox.StandardButton.Cancel
-            )
-
-            if reply == QMessageBox.StandardButton.Save:
-                self.save_project()
-                self._stop_okapi_sidecar()
-                self._close_detached_log_windows()
-                event.accept()
-            elif reply == QMessageBox.StandardButton.Discard:
-                self._stop_okapi_sidecar()
-                self._close_detached_log_windows()
-                event.accept()
-            else:
-                event.ignore()
-        else:
-            self._stop_okapi_sidecar()
-            self._close_detached_log_windows()
-            event.accept()
+    # U2.0 (upstream 1.10.373): the second closeEvent that used to be defined
+    # here silently replaced the first one — close-to-tray was ignored, the
+    # pynput hotkey manager was never stopped and QApplication.quit() was
+    # never called, so closing the window left the process behind. The two
+    # are merged into the single closeEvent above; this dead copy is removed.
 
     def _close_detached_log_windows(self):
         """Закрывает все отсоединённые окна журнала при закрытии главного окна."""
@@ -54135,7 +54342,12 @@ class SuperlookupTab(QWidget):
             source_label_color = "#0066CC"
             target_label_color = "#006600"
 
-        html = f"<h3 style='color: {text_color}; margin-bottom: 15px;'>Found {len(results)} TM matches for '<span style='color: {source_label_color};'>{search_text}</span>'</h3>"
+        # U2.0 (upstream 1.10.379): a search term or TM name containing
+        # '<' or '&' was read as formatting, so parts went missing. Both are
+        # escaped now; source/target text is escaped inside
+        # _highlight_search_term.
+        from html import escape as _html_escape
+        html = f"<h3 style='color: {text_color}; margin-bottom: 15px;'>Found {len(results)} TM matches for '<span style='color: {source_label_color};'>{_html_escape(search_text)}</span>'</h3>"
 
         for idx, result in enumerate(results, 1):
             source = result.source
@@ -54158,7 +54370,7 @@ class SuperlookupTab(QWidget):
             html += f"""
             <div style='background-color: {bg_color}; padding: 10px 8px; margin: 0; color: {text_color};'>
                 <div style='color: {text_color}; font-size: 11px; margin-bottom: 6px;'>
-                    #{idx} - TM: <b>{tm_name}</b>
+                    #{idx} - TM: <b>{_html_escape(tm_name)}</b>
                 </div>
                 <div style='margin-bottom: 4px; color: {text_color};'>
                     <b style='color: {source_label_color};'>{source_lang_name}:</b> {highlighted_source}

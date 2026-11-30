@@ -299,6 +299,21 @@ class Segment:
         return cls(**filtered_data)
 
 
+def document_order_key(seg: 'Segment') -> tuple:
+    """Стабильный ключ порядка документа для сегмента (U2.0, upstream 1.10.374).
+
+    Сортировка грида (apply_sort) МУТИрует current_project.segments —
+    поэтому любой экспорт «в порядке документа» обязан явно пересортировать
+    копию списка по этому ключу, а не полагаться на порядок списка.
+    Ключ тот же, каким apply_sort(None) восстанавливает порядок документа:
+    (file_id, id) — id монотонно возрастает по мере импорта строк/файлов.
+    Сегменты без file_id (одиночный импорт) идут раньше многофайловых
+    (file_id None → 0), что совпадает с составом любого реального проекта.
+    """
+    return ((seg.file_id if seg.file_id is not None else 0),
+            int(seg.id) if seg.id is not None else 0)
+
+
 @dataclass
 class Project:
     """Проект перевода: сегменты, файлы, представления и снимки настроек.

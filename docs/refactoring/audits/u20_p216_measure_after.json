@@ -1,0 +1,24 @@
+{
+ "result": {
+  "tag": "after",
+  "import_seconds": 0.06,
+  "segments": 17100,
+  "boot_seconds": 3.4,
+  "grid_seconds": 7.99,
+  "scroll_mode": "PerPixel",
+  "tall_row_height": 10802,
+  "viewport_height": 443,
+  "scrollbar_max": 28667,
+  "scroll_step_ms": 0.1
+ },
+ "pass": [
+  "M1 project built (~17k segments)",
+  "M2 grid loaded all rows",
+  "M3 per-pixel vertical scrolling",
+  "M3 tall row taller than viewport",
+  "M3 can scroll past a full viewport inside the tall row",
+  "M3 mid-row offset accepted",
+  "M4 scroll step is fast (<100 ms)"
+ ],
+ "fail": []
+}

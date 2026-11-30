@@ -411,6 +411,47 @@ class OkapiSidecar:
     #  Stale-sidecar handling
     # ═══════════════════════════════════════════════════════════════
 
+    def _pid_is_our_sidecar(self, pid: int) -> bool:
+        """True only if the process is a java/Javaw process whose command
+        line runs our okapi-sidecar JAR from our sidecar directory.
+
+        U2.0 (upstream 1.10.382 AutoHotkey lesson, U2.1 finding #2): a PID
+        found via the port is force-killed below — never touch a process we
+        cannot positively identify as OUR sidecar."""
+        try:
+            if platform.system() == "Windows":
+                out = subprocess.run(
+                    ["wmic", "process", "where", f"ProcessId={pid}",
+                     "get", "Name,CommandLine", "/FORMAT:LIST"],
+                    capture_output=True, text=True, timeout=5,
+                ).stdout
+            else:
+                out = subprocess.run(
+                    ["ps", "-p", str(pid), "-o", "args="],
+                    capture_output=True, text=True, timeout=5,
+                ).stdout
+        except Exception as e:
+            logger.warning("PID %d identity check failed: %s", pid, e)
+            return False
+        cmdline = " ".join(out.split()).lower()
+        if "java" not in cmdline:
+            logger.info("PID %d is not a java process – not touching it", pid)
+            return False
+        jar_name = "okapi-sidecar.jar"
+        if jar_name not in cmdline:
+            logger.info("PID %d does not run %s – not touching it", pid, jar_name)
+            return False
+        our_dir = ""
+        try:
+            our_dir = str(Path(self.sidecar_dir).resolve()).lower()
+        except Exception:
+            pass
+        if our_dir and our_dir not in cmdline:
+            logger.info("PID %d runs a sidecar from another folder (%s) – "
+                        "not touching it", pid, our_dir)
+            return False
+        return True
+
     def _stop_foreign_sidecar(self) -> None:
         """Stop a sidecar we did not spawn (typically a stale JVM left
         running from a previous Supervertaler session, holding the port
@@ -441,6 +482,15 @@ class OkapiSidecar:
             logger.warning(
                 "Couldn't identify the process holding port %d – "
                 "the new sidecar may fail to start", self.port,
+            )
+            return
+
+        # U2.0: only kill a process positively identified as OUR sidecar
+        # (java running our okapi-sidecar.jar from our sidecar directory).
+        if not self._pid_is_our_sidecar(pid):
+            logger.warning(
+                "Process %d holding port %d is not our sidecar – "
+                "leaving it alone", pid, self.port,
             )
             return
 
@@ -912,7 +962,29 @@ class OkapiSidecar:
 
             import zipfile
             with zipfile.ZipFile(tmp_zip) as zf:
-                zf.extractall(target_dir.parent)
+                # U2.0 (upstream 1.10.379 security): extract member by member
+                # and refuse any path that would land outside the target
+                # directory (zip-slip: "..", absolute paths, drive prefixes).
+                base = target_dir.parent.resolve()
+                for info in zf.infolist():
+                    member = info.filename.replace("\\", "/")
+                    parts = [p for p in member.split("/") if p not in ("", ".")]
+                    if any(p == ".." for p in parts):
+                        raise OkapiSidecarError(
+                            f"Refusing unsafe archive path: {info.filename!r}")
+                    if re.match(r'^[A-Za-z]:(/|$)', member) or member.startswith("/"):
+                        raise OkapiSidecarError(
+                            f"Refusing absolute archive path: {info.filename!r}")
+                    dest = base.joinpath(*parts)
+                    if not str(dest.resolve()).startswith(str(base)):
+                        raise OkapiSidecarError(
+                            f"Refusing archive path escaping target: {info.filename!r}")
+                    if info.is_dir():
+                        dest.mkdir(parents=True, exist_ok=True)
+                        continue
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    with zf.open(info) as src, open(dest, "wb") as out:
+                        shutil.copyfileobj(src, out)
 
             tmp_zip.unlink(missing_ok=True)
 

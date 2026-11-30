@@ -9,6 +9,7 @@ Replaces the old 4-layer system (System/Domain/Project/Style Guides).
 """
 
 import os
+import re
 import json
 import shutil
 from pathlib import Path
@@ -378,7 +379,35 @@ class UnifiedPromptLibrary:
         data.setdefault('app', 'both')
 
         return data
-    
+
+    def _safe_library_path(self, relative_path: str) -> Optional[Path]:
+        """Resolve a library-relative path, refusing anything outside the
+        library (U2.0, upstream 1.10.379 security).
+
+        A folder name can no longer lead out of the prompt library — with
+        ``..``, a full path (e.g. Windows' Startup folder) or a drive prefix
+        — whoever asks (the AI Assistant action system among them). Returns
+        the resolved Path, or None when the path is refused."""
+        if not self.library_dir:
+            return None
+        rp = str(relative_path or '').replace('\\', '/').strip()
+        if re.match(r'^[A-Za-z]:', rp) or rp.startswith('/'):
+            self.log(f"✗ Refused library path (absolute): {relative_path!r}")
+            return None
+        parts = [p for p in rp.split('/') if p not in ('', '.')]
+        if not parts:
+            return self.library_dir
+        if any(p == '..' for p in parts):
+            self.log(f"✗ Refused library path ('..'): {relative_path!r}")
+            return None
+        candidate = self.library_dir.joinpath(*parts)
+        try:
+            candidate.resolve().relative_to(self.library_dir.resolve())
+        except ValueError:
+            self.log(f"✗ Refused library path (escapes the library): {relative_path!r}")
+            return None
+        return candidate
+
     def save_prompt(self, relative_path: str, prompt_data: Dict) -> bool:
         """
         Save prompt as Markdown file with YAML frontmatter.
@@ -394,9 +423,11 @@ class UnifiedPromptLibrary:
             if not self.library_dir:
                 self.log("✗ Library directory not set")
                 return False
-            
-            # Construct full path
-            filepath = self.library_dir / relative_path
+
+            # Construct full path (path guard: refuses '..'/absolute paths)
+            filepath = self._safe_library_path(relative_path)
+            if filepath is None:
+                return False
             filepath.parent.mkdir(parents=True, exist_ok=True)
             
             # Build frontmatter
@@ -707,8 +738,11 @@ class UnifiedPromptLibrary:
         try:
             if not self.library_dir:
                 return False
-            
-            full_path = self.library_dir / folder_path
+
+            # U2.0 (upstream 1.10.379 security): '..' / absolute paths refused
+            full_path = self._safe_library_path(folder_path)
+            if full_path is None:
+                return False
             full_path.mkdir(parents=True, exist_ok=True)
             
             self.log(f"✓ Created folder: {folder_path}")
@@ -723,9 +757,12 @@ class UnifiedPromptLibrary:
         try:
             if old_path not in self.prompts:
                 return False
-            
+
             old_file = Path(self.prompts[old_path]['_filepath'])
-            new_file = self.library_dir / new_path
+            # U2.0 (upstream 1.10.379 security): destination path guarded
+            new_file = self._safe_library_path(new_path)
+            if new_file is None:
+                return False
             
             # Create destination folder
             new_file.parent.mkdir(parents=True, exist_ok=True)
@@ -763,8 +800,11 @@ class UnifiedPromptLibrary:
             old_folder = old_folder or ""
             new_folder = new_folder or ""
 
-            old_dir = self.library_dir / old_folder
-            new_dir = self.library_dir / new_folder
+            # U2.0 (upstream 1.10.379 security): both paths guarded
+            old_dir = self._safe_library_path(old_folder)
+            new_dir = self._safe_library_path(new_folder)
+            if old_dir is None or new_dir is None:
+                return False
 
             if not old_dir.exists() or not old_dir.is_dir():
                 return False

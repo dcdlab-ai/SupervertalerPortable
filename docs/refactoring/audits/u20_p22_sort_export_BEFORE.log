@@ -1,0 +1,103 @@
+[USER MODE] Using 'user_data/' folder
+booting app...
+QFontDatabase: Cannot find font directory E:/Dev/python-embed/Lib/site-packages/PyQt6/Qt6/lib/fonts.
+Note that Qt no longer ships fonts. Deploy some (from https://dejavu-fonts.github.io/ for example) or switch to fontconfig.
+[Data Paths] User data: E:\Dev\Work_temp\SupervertalerPortable\u20\iso-p22-before\Supervertaler
+[LangSettings] Loaded from settings.json: English → Dutch
+📊 Creating database tables...
+✓ Added external_source_path column to translation_memories
+✓ Added external_last_sync_id column to translation_memories
+✓ Added external_last_sync_date column to translation_memories
+✓ Added external_last_mtime column to translation_memories
+✓ Added bridged_to_trados column to translation_memories
+✓ Added superlookup_enabled column to translation_memories (default: included)
+✓ Added url column to termbase_terms
+✓ Added source_abbreviation column to termbase_terms
+✓ Added target_abbreviation column to termbase_terms
+✅ Database tables created and committed successfully
+🔍 Checking database schema for migrations...
+🔍 Found termbase_terms columns: ['case_sensitive', 'client', 'context', 'created_date', 'definition', 'domain', 'forbidden', 'forbidden_terms', 'id', 'is_nontranslatable', 'modified_date', 'note', 'notes', 'part_of_speech', 'priority', 'project', 'project_id', 'source_abbreviation', 'source_lang', 'source_term', 'synonyms', 'target_abbreviation', 'target_lang', 'target_term', 'term_uuid', 'termbase_id', 'tm_source_id', 'url', 'usage_count']
+⚠️ Migration needed - clipboard_history table missing
+⚠️ Migration needed - termbase_synonyms table missing
+⚠️ Migration needed - termbases.ai_inject column missing
+⚠️ Migration needed - translation_units.target_hash index missing
+
+============================================================
+DATABASE MIGRATIONS
+============================================================
+✅ Database schema is up to date
+📊 Creating termbase_synonyms table...
+✅ termbase_synonyms table created successfully
+✅ Synonym table schema is up to date
+📊 Adding 'ai_inject' column to termbases...
+  ✓ Column 'ai_inject' added successfully
+📊 Creating clipboard_history table...
+✅ clipboard_history table created successfully
+✅ translation_units.target_hash ready — reverse exact matches are now indexed
+============================================================
+[LOG] [OK] Database connected: supervertaler.db
+📊 Creating database tables...
+✅ Database tables created and committed successfully
+🔍 Checking database schema for migrations...
+🔍 Found termbase_terms columns: ['case_sensitive', 'client', 'context', 'created_date', 'definition', 'domain', 'forbidden', 'forbidden_terms', 'id', 'is_nontranslatable', 'modified_date', 'note', 'notes', 'part_of_speech', 'priority', 'project', 'project_id', 'source_abbreviation', 'source_lang', 'source_term', 'synonyms', 'target_abbreviation', 'target_lang', 'target_term', 'term_uuid', 'termbase_id', 'tm_source_id', 'url', 'usage_count']
+✅ Database schema is current - checking UUIDs...
+[LOG] [OK] Database connected: supervertaler.db
+[LOG] 🔌 Table signals connected: currentCellChanged, itemClicked, cellDoubleClicked, itemSelectionChanged
+[LOG] TM Browser: Loaded 0 entries
+[LOG] TM statistics refreshed
+[LOG] 📋 Refreshing termbase list (project_id: 0)
+[LOG]   Found 0 termbase(s) in database
+[LOG] ✓ Prompt library already migrated (or no old structure found)
+[LOG] ✓ Prompt library migration completed successfully
+[LOG]   ✓ Created default prompt: Default Translation Prompt
+[LOG]   ✓ Created default prompt: Default Proofreading Prompt
+[LOG]   ✓ Created default prompt: UK to US English Localization
+[LOG]   ✓ Created default prompt: Assess how I translated the current segment
+[LOG]   ✓ Created default prompt: Define
+[LOG]   ✓ Created default prompt: Explain selection (in general)
+[LOG] ✓ Loaded 6 prompts from unified library
+[LOG] [ChatBackend] Custom LLM profile is not configured — Settings → AI Settings
+[LOG] ✓ Attachment directories initialized: E:\Dev\Work_temp\SupervertalerPortable\u20\iso-p22-before\Supervertaler\workbench\ai_assistant
+[Superlookup] SuperlookupTab.__init__ called
+[Superlookup] theme_manager: False
+[Superlookup] Successfully imported SuperlookupEngine
+[Global Hotkeys] Manager available: True
+[LOG] [Global Hotkeys] Manager available: True
+[Global Hotkeys] Registering: ctrl+alt+q
+[LOG] [Global Hotkeys] Registering: ctrl+alt+q
+[GlobalHotkeyManager] Registered ctrl+alt+q (WinAPI)
+[Global Hotkeys] Started: True
+[LOG] [Global Hotkeys] Started: True
+⌨ [Global Hotkeys] Registered via winapi: ctrl+alt+q
+[LOG] ⌨ [Global Hotkeys] Registered via winapi: ctrl+alt+q
+[LOG] ⌨ Global hotkeys registered (Ctrl+Alt+Q)
+[LOG] Welcome to Supervertaler Workbench v1.10.371
+[LOG] Supervertaler: The Ultimate Translation Workbench.
+[LOG] Auto backup enabled: every 5 minute(s)
+[LOG] ✓ UI chrome: compact
+booted
+[LOG] ✓ Alternating row colors applied
+[LOG] 🔄🔄🔄 load_segments_to_grid CALLED - this will RELOAD grid from segment data!
+[LOG] 🔄 BEFORE LOAD: First 7 segments:
+[LOG] 🔄   Seg 2 (obj 2731667567184): target='Zebrapad...', len=8, status=not_started
+[LOG] 🔄   Seg 10 (obj 2731667569424): target='T2b...', len=3, status=not_started
+[LOG] 🔄   Seg 9 (obj 2731667569104): target='T2a...', len=3, status=not_started
+[LOG] 🔄   Seg 8 (obj 2731667568784): target='T1b...', len=3, status=not_started
+[LOG] 🔄   Seg 7 (obj 2731667568464): target='T1a...', len=3, status=not_started
+[LOG] 🔄   Seg 3 (obj 2731667566224): target='Mangoensap...', len=10, status=not_started
+[LOG] 🔄   Seg 6 (obj 2731667568144): target='Kersentaart...', len=11, status=not_started
+[LOG] ✓ Auto-resized rows to fit content (compact)
+[LOG] ✓ Loaded 10 segments to grid
+[LOG] ✓ Auto-resized rows to fit content (compact)
+[LOG] ⇅ Sorted by: Target Z → A (showing all segments)
+PASS  S2 sort mutated segments (precondition)
+FAIL  S3 TXT/Tagged lines in document order  [['Zebrapad', '| T2b | T2a |', '| T1b | T1a |', '|---|---|', 'Mangoensap', 'Kersentaart', 'Bananensplit', 'Apfelkuchen', '']]
+FAIL  S3b source lines aligned  [['Zebra crossing', '| B2b | B2a |', '| H1b | H1a |', '|---|---|', 'Mango juice', 'Cherry cake', 'Banana split', 'Apple pie', '']]
+FAIL  S4 multifile txt doc order  [['Tweede regel', 'Eerste regel', 'Derde regel']]
+  [modal] QDialog 'Export for AI'
+[LOG] ✓ Exported 10 segments in AI format to: Export for AI.txt
+PASS  S5 export_for_ai document order
+
+== p22[before]: 2 pass / 3 fail ==
+FAILED: ['S3 TXT/Tagged lines in document order', 'S3b source lines aligned', 'S4 multifile txt doc order']
+QThreadStorage: entry 0 destroyed before end of thread 0x27c7ea0dcf0

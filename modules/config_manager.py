@@ -43,7 +43,9 @@ class ConfigManager:
     def _load_state(self) -> dict:
         """Load the state file. Return {} if missing or unreadable."""
         try:
-            with open(self.state_path, 'r', encoding='utf-8') as f:
+            # U2.0 (upstream 1.10.381): utf-8-sig tolerates a BOM written by
+            # Notepad / PowerShell 5.
+            with open(self.state_path, 'r', encoding='utf-8-sig') as f:
                 data = json.load(f)
             return data if isinstance(data, dict) else {}
         except (OSError, ValueError) as e:

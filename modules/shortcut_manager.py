@@ -638,7 +638,9 @@ class ShortcutManager:
         """Load custom shortcuts from file"""
         if self.settings_file.exists():
             try:
-                with open(self.settings_file, 'r', encoding='utf-8') as f:
+                # U2.0 (upstream 1.10.381): utf-8-sig tolerates a BOM written
+                # by Notepad / PowerShell 5.
+                with open(self.settings_file, 'r', encoding='utf-8-sig') as f:
                     data = json.load(f)
                     # Support both old format (dict of shortcuts) and new format (dict with shortcuts + disabled)
                     if isinstance(data, dict):
@@ -953,7 +955,7 @@ class ShortcutManager:
             True if successful, False otherwise
         """
         try:
-            with open(file_path, 'r', encoding='utf-8') as f:
+            with open(file_path, 'r', encoding='utf-8-sig') as f:
                 import_data = json.load(f)
             
             if "shortcuts" in import_data:

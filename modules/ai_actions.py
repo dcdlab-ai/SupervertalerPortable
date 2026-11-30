@@ -32,7 +32,8 @@ class AIActionSystem:
     Handles parsing and execution of AI actions on Supervertaler resources.
     """
 
-    def __init__(self, prompt_library, parent_app=None, log_callback=None):
+    def __init__(self, prompt_library, parent_app=None, log_callback=None,
+                 confirm_callback=None):
         """
         Initialize AI Action System.
 
@@ -40,10 +41,23 @@ class AIActionSystem:
             prompt_library: UnifiedPromptLibrary instance
             parent_app: Reference to main application (for segment access)
             log_callback: Function to call for logging messages
+            confirm_callback: callable(change_summary: str) -> bool, shown
+                before MUTATING actions run (U2.0, upstream 1.10.379
+                security: the AI's reply can no longer create/change/delete
+                prompts and folders or switch the active prompt without an
+                explicit user Yes). Reading actions still run without asking.
         """
         self.prompt_library = prompt_library
         self.parent_app = parent_app
         self.log = log_callback if log_callback else print
+        self.confirm_callback = confirm_callback
+
+        # U2.0 (upstream 1.10.379 security): actions that change the prompt
+        # library or the active prompt need user confirmation first.
+        self.MUTATING_ACTIONS = {
+            'create_prompt', 'update_prompt', 'delete_prompt',
+            'create_folder', 'toggle_quick_run', 'activate_prompt',
+        }
 
         # Map action names to handler methods
         self.action_handlers = {
@@ -61,6 +75,35 @@ class AIActionSystem:
             'get_segment_info': self._action_get_segment_info,
             'activate_prompt': self._action_activate_prompt,
         }
+
+    def _describe_action(self, action_name: str, params: Dict) -> str:
+        """Human-readable description of a mutating action (confirmation list)."""
+        name = params.get('name') or params.get('folder') or '?'
+        folder = params.get('folder', '')
+        descriptions = {
+            'create_prompt': f"Create prompt '{name}'" + (f" in folder '{folder}'" if folder else ""),
+            'update_prompt': f"Update prompt '{name}'",
+            'delete_prompt': f"Delete prompt '{name}'",
+            'create_folder': f"Create folder '{name}'",
+            'toggle_quick_run': f"Toggle Quick-run for prompt '{name}'",
+            'activate_prompt': f"Switch the active prompt to '{name}'",
+        }
+        return descriptions.get(action_name, action_name)
+
+    def _default_confirm(self, summary: str) -> bool:
+        """Fallback confirmation UI via parent_app (modal Yes/No)."""
+        try:
+            from PyQt6.QtWidgets import QMessageBox
+            reply = QMessageBox.question(
+                None,
+                "AI Assistant wants to change prompts",
+                "The AI reply asks for these changes to your prompt library:\n\n"
+                + summary + "\n\nApply these changes?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+            return reply == QMessageBox.StandardButton.Yes
+        except Exception as e:
+            self.log(f"✗ Could not show confirmation dialog ({e}) — declining the changes")
+            return False
 
     def parse_and_execute(self, ai_response: str) -> Tuple[str, List[Dict]]:
         """
@@ -101,7 +144,8 @@ class AIActionSystem:
 
         self.log(f"[DEBUG] Found {len(matches)} ACTION blocks")
 
-        # Process each ACTION block
+        # ── Phase 1 (U2.0): parse every ACTION block WITHOUT executing ──
+        pending = []  # (action_name, params|None, full_block, params_str)
         for i, match in enumerate(matches):
             action_name = match.group(1)
             start_pos = match.end()
@@ -146,9 +190,56 @@ class AIActionSystem:
                 params_str = params_str[:json_end]
 
             try:
-                # Parse parameters
                 params = json.loads(params_str)
+            except json.JSONDecodeError:
+                params = None
+            full_block = ai_response[match.start():start_pos + json_end]
+            pending.append((action_name, params, full_block, params_str))
 
+        # ── Phase 2 (U2.0): mutating actions need explicit user Yes ──
+        mutating = [(n, p) for n, p, _, _ in pending
+                    if n in self.MUTATING_ACTIONS and p is not None]
+        confirmed = True
+        if mutating:
+            summary = "\n".join(f"• {self._describe_action(n, p)}" for n, p in mutating)
+            if self.confirm_callback is not None:
+                confirmed = self.confirm_callback(summary)
+            else:
+                confirmed = self._default_confirm(summary)
+            if not confirmed:
+                self.log("✋ Prompt-library changes from the AI reply declined by user")
+
+        # ── Phase 3: execute (mutating only when confirmed) ──
+        for action_name, params, full_block, params_str in pending:
+            # Remove ACTION block from the visible response (include the
+            # full block: from start of match to end of JSON)
+            cleaned_response = cleaned_response.replace(full_block, '')
+
+            if params is None:
+                try:
+                    raise json.JSONDecodeError("no JSON object found", params_str, 0)
+                except json.JSONDecodeError as e:
+                    self.log(f"✗ Failed to parse action parameters: {e}")
+                    self.log(f"[DEBUG] Raw params_str: {params_str[:500]}...")
+                    action_results.append({
+                        'action': action_name,
+                        'params': params_str[:200],
+                        'success': False,
+                        'error': f"Invalid JSON parameters: {e}"
+                    })
+                    continue
+
+            if action_name in self.MUTATING_ACTIONS and not confirmed:
+                action_results.append({
+                    'action': action_name,
+                    'params': params,
+                    'success': False,
+                    'error': "Declined by user — the AI reply asked to change "
+                             "the prompt library and you said No."
+                })
+                continue
+
+            try:
                 # Execute action
                 result = self.execute_action(action_name, params)
                 action_results.append(result)
@@ -159,25 +250,11 @@ class AIActionSystem:
                     self.prompt_library.load_all_prompts()
                     self.log(f"✓ Reloaded prompt library after {action_name}")
 
-                # Remove ACTION block from response
-                # Include the full ACTION block: from start of match to end of JSON
-                full_block = ai_response[match.start():start_pos + json_end]
-                cleaned_response = cleaned_response.replace(full_block, '')
-
-            except json.JSONDecodeError as e:
-                self.log(f"✗ Failed to parse action parameters: {e}")
-                self.log(f"[DEBUG] Raw params_str: {params_str[:500]}...")  # Log what we tried to parse
-                action_results.append({
-                    'action': action_name,
-                    'params': params_str[:200],  # Truncate for display
-                    'success': False,
-                    'error': f"Invalid JSON parameters: {e}"
-                })
             except Exception as e:
                 self.log(f"✗ Action execution error: {e}")
                 action_results.append({
                     'action': action_name,
-                    'params': params_str,
+                    'params': params,
                     'success': False,
                     'error': str(e)
                 })

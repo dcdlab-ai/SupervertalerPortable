@@ -1037,9 +1037,13 @@ def extract_html_tags(text: str) -> list:
         список строк тегов в порядке появления: ['<li>', '</li>', '<b>', '</b>', ...]
     """
     import re
-    # Сопоставляем HTML/XML-теги: <tagname>, </tagname>, <tagname/>, <tagname attr="value">
-    # А также числовые теги Trados/SDLXLIFF: <N>, </N>
-    pattern = r'(</?[a-zA-Z][a-zA-Z0-9]*(?:\s+[^>]*)?>|</?\d+>)'
+    # Сопоставляем HTML/XML-теги: <tagname>, </tagname>, <tagname/>,
+    # <tagname attr="value">, <tagname attr='v'/> (самозакрывающиеся —
+    # U2.0, upstream 1.10.374: раньше <br/> и memoQ <mq:ch .../> не
+    # распознавались вовсе).
+    # А также числовые теги Trados/SDLXLIFF: <N>, </N> и <N/> (standalone,
+    # например <2/> — тоже не распознавался до U2.0).
+    pattern = r'(</?[a-zA-Z][a-zA-Z0-9._:-]*(?:\s+[^>]*)?/?>|</?\d+/?>)'
     return re.findall(pattern, text)
 
 

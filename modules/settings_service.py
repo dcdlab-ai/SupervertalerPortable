@@ -119,14 +119,18 @@ class SettingsService:
         if not settings_file.exists():
             return {"api_keys": {}, "general": {}, "ui": {}, "features": {}}
         try:
-            with open(settings_file, 'r', encoding='utf-8') as f:
+            # U2.0 (upstream 1.10.381): utf-8-sig — Блокнот/PowerShell 5 могут
+            # сохранить файл с BOM; раньше такой файл молча давал дефолты и
+            # настройки «исчезали».
+            with open(settings_file, 'r', encoding='utf-8-sig') as f:
                 data = json.load(f)
             # Ensure all sections exist
             for section in ("api_keys", "general", "ui", "features"):
                 if section not in data:
                     data[section] = {}
             return data
-        except Exception:
+        except Exception as e:
+            self.log(f"⚠ Could not read settings file {settings_file.name}: {e}")
             return {"api_keys": {}, "general": {}, "ui": {}, "features": {}}
 
     def _save_unified_settings(self, data: Dict[str, Any]):
@@ -529,9 +533,9 @@ class SettingsService:
             return []
         
         try:
-            # Try UTF-8 first, fall back to latin-1 if it fails
+            # Try UTF-8 (with optional BOM, U2.0) first, fall back to latin-1 if it fails
             try:
-                with open(recent_projects_file, 'r', encoding='utf-8') as f:
+                with open(recent_projects_file, 'r', encoding='utf-8-sig') as f:
                     data = json.load(f)
             except UnicodeDecodeError:
                 self.log(f"⚠ UTF-8 decoding failed for recent projects, trying latin-1...")
