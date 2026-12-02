@@ -215,6 +215,9 @@ class ChatViewWidget(QWidget):
         self._backend.chat_cleared.connect(self._on_chat_cleared)
         self._backend.thinking_started.connect(self._on_thinking_started)
         self._backend.thinking_finished.connect(self._on_thinking_finished)
+        # BATCH U2.2: the profile label follows client re-initialisation
+        # (profile switched in Settings → AI Settings while the chat is open).
+        self._backend.llm_client_changed.connect(self._refresh_model_label)
 
     def _load_existing_history(self):
         """Populate display from existing backend history (for late-created views)."""
@@ -538,6 +541,16 @@ class ChatViewWidget(QWidget):
     def _refresh_model_label(self):
         self._model_btn.setText(self._backend.get_model_display_name())
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        # BATCH U2.2: pick up a profile switch made while this view was hidden
+        # (the chat label must match the profile the next send will use).
+        try:
+            self._backend.refresh_llm_client()
+        except Exception:
+            pass
+        self._refresh_model_label()
+
     def _show_model_menu(self):
         """Show the active Custom profile/model and a link to AI Settings.
 
@@ -591,6 +604,12 @@ class ChatViewWidget(QWidget):
         text = self._chat_input.toPlainText().strip()
         if not text and not self._pending_images:
             return
+
+        # BATCH U2.2: the active profile may have changed since the chat was
+        # opened. Rebuild the client from the CURRENT settings first, so the
+        # availability check, the label and the request all refer to the same
+        # profile (no-op when nothing changed).
+        self._backend.refresh_llm_client()
 
         if not self._backend.llm_client:
             self._backend.add_message(

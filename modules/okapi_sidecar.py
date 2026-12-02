@@ -411,29 +411,92 @@ class OkapiSidecar:
     #  Stale-sidecar handling
     # ═══════════════════════════════════════════════════════════════
 
+    @staticmethod
+    def _decode_process_output(raw) -> str:
+        """Decode a captured process-listing stream without ever raising.
+
+        U2.2: the old code used ``text=True`` (locale codec, strict) — a stray
+        non-UTF-8 byte in wmic/netstat output raised UnicodeDecodeError out of
+        the battery. Explicit UTF-8 + ``errors="replace"`` keeps the identity
+        check deterministic; undecodable bytes only make the match fail, and a
+        failed match is the safe direction (the process is not killed).
+        """
+        if raw is None:
+            return ""
+        if isinstance(raw, (bytes, bytearray)):
+            return bytes(raw).decode("utf-8", errors="replace")
+        return str(raw)
+
+    @classmethod
+    def _query_process_identity(cls, pid: int) -> str:
+        """Return the image name + command line of `pid`, or "" if unreadable.
+
+        Windows: ``wmic`` first (present through Windows 10), then a PowerShell
+        ``Get-CimInstance Win32_Process`` fallback — wmic is removed from newer
+        Windows 11 builds. Every failure (missing binary, timeout, spawn error,
+        non-zero exit) degrades to the next method and finally to "" — this
+        helper never raises, so a caller can treat "" as "not our sidecar".
+        """
+        if platform.system() == "Windows":
+            commands = (
+                ["wmic", "process", "where", f"ProcessId={pid}",
+                 "get", "Name,CommandLine", "/FORMAT:LIST"],
+                ["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                 "Get-CimInstance Win32_Process -Filter "
+                 f"\"ProcessId={pid}\" | "
+                 "Select-Object Name,CommandLine | Format-List"],
+            )
+            for cmd in commands:
+                try:
+                    proc = subprocess.run(
+                        cmd, capture_output=True, timeout=5,
+                        encoding="utf-8", errors="replace",
+                    )
+                except FileNotFoundError:
+                    logger.info("%s is not available on this system – "
+                                "trying the next identity method", cmd[0])
+                    continue
+                except Exception as e:
+                    logger.info("Process identity query (%s) failed: %s",
+                                cmd[0], e)
+                    continue
+                out = cls._decode_process_output(proc.stdout)
+                if out.strip():
+                    return out
+            return ""
+        try:
+            proc = subprocess.run(
+                ["ps", "-p", str(pid), "-o", "args="],
+                capture_output=True, timeout=5,
+                encoding="utf-8", errors="replace",
+            )
+            return cls._decode_process_output(proc.stdout)
+        except Exception as e:
+            logger.info("Process identity query (ps) failed: %s", e)
+            return ""
+
     def _pid_is_our_sidecar(self, pid: int) -> bool:
         """True only if the process is a java/Javaw process whose command
         line runs our okapi-sidecar JAR from our sidecar directory.
 
         U2.0 (upstream 1.10.382 AutoHotkey lesson, U2.1 finding #2): a PID
         found via the port is force-killed below — never touch a process we
-        cannot positively identify as OUR sidecar."""
+        cannot positively identify as OUR sidecar.
+
+        U2.2: any failure to read the process listing (missing wmic, spawn
+        error, timeout, undecodable bytes) means "not ours" — the process is
+        left alone and an English log line explains why.
+        """
         try:
-            if platform.system() == "Windows":
-                out = subprocess.run(
-                    ["wmic", "process", "where", f"ProcessId={pid}",
-                     "get", "Name,CommandLine", "/FORMAT:LIST"],
-                    capture_output=True, text=True, timeout=5,
-                ).stdout
-            else:
-                out = subprocess.run(
-                    ["ps", "-p", str(pid), "-o", "args="],
-                    capture_output=True, text=True, timeout=5,
-                ).stdout
-        except Exception as e:
+            out = self._query_process_identity(pid)
+        except Exception as e:  # defensive: the helper should never raise
             logger.warning("PID %d identity check failed: %s", pid, e)
             return False
         cmdline = " ".join(out.split()).lower()
+        if not cmdline:
+            logger.info("Could not read the command line of PID %d – "
+                        "not touching it", pid)
+            return False
         if "java" not in cmdline:
             logger.info("PID %d is not a java process – not touching it", pid)
             return False
@@ -521,10 +584,12 @@ class OkapiSidecar:
         try:
             if platform.system() == "Windows":
                 # netstat -ano lists local addr, foreign addr, state, PID.
-                # Look for LISTENING rows on our port.
+                # Look for LISTENING rows on our port. U2.2: explicit UTF-8 +
+                # replace (a stray non-UTF-8 byte used to raise a decode error).
                 out = subprocess.run(
                     ["netstat", "-ano", "-p", "TCP"],
-                    capture_output=True, text=True, timeout=5,
+                    capture_output=True, timeout=5,
+                    encoding="utf-8", errors="replace",
                 ).stdout
                 needle = f":{port}"
                 for line in out.splitlines():
@@ -542,7 +607,8 @@ class OkapiSidecar:
             else:
                 out = subprocess.run(
                     ["lsof", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"],
-                    capture_output=True, text=True, timeout=5,
+                    capture_output=True, timeout=5,
+                    encoding="utf-8", errors="replace",
                 ).stdout.strip()
                 if out:
                     return int(out.splitlines()[0])

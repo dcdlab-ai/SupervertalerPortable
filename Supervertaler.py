@@ -23499,6 +23499,17 @@ class SupervertalerQt(QMainWindow):
         # Update LLM indicator in status bar
         self._update_llm_indicator()
 
+        # BATCH U2.2: the chat label and its «[ChatBackend] LLM client: …» log
+        # line must follow the profile just saved. ChatBackend re-resolves the
+        # client from disk and emits llm_client_changed, which refreshes every
+        # ChatViewWidget label.
+        try:
+            _pm = getattr(self, 'prompt_manager_qt', None)
+            if _pm is not None and hasattr(_pm, 'refresh_llm_client'):
+                _pm.refresh_llm_client()
+        except Exception:
+            pass
+
         # Save API keys from inline fields
         self._save_api_keys_from_ui()
 
@@ -53239,6 +53250,13 @@ class SuperlookupTab(QWidget):
         
         # Track if languages have been populated
         self._languages_populated = False
+
+        # BATCH U2.2: language-direction restriction for the From/To filters.
+        # Off (default) = the pair is ignored and the query is searched in BOTH
+        # columns of every TM / termbase. On = the pre-U2.2 behaviour (rows must
+        # match the From -> To direction and the query must be in the source
+        # column). Persisted in settings.json -> general.
+        self.restrict_language_direction = self._load_restrict_direction_pref()
         
         # Initialize search history
         self._init_search_history()
@@ -53369,6 +53387,7 @@ class SuperlookupTab(QWidget):
         # pushes the From/To controls to the right edge of the row.
         from_label = QLabel(self.tr("From:"))
         from_label.setStyleSheet("font-weight: bold; font-size: 9pt;")
+        self._from_label = from_label
         search_row.addWidget(from_label)
 
         self.lang_from_combo = QComboBox()
@@ -53382,10 +53401,12 @@ class SuperlookupTab(QWidget):
         swap_btn.setFixedWidth(28)
         swap_btn.setToolTip(self.tr("Swap source and target languages"))
         swap_btn.clicked.connect(self.swap_language_filters)
+        self._swap_btn = swap_btn
         search_row.addWidget(swap_btn)
 
         to_label = QLabel(self.tr("To:"))
         to_label.setStyleSheet("font-weight: bold; font-size: 9pt;")
+        self._to_label = to_label
         search_row.addWidget(to_label)
 
         self.lang_to_combo = QComboBox()
@@ -53393,6 +53414,20 @@ class SuperlookupTab(QWidget):
         self.lang_to_combo.setToolTip(self.tr("Filter by target language (leave as 'Any' for all)"))
         self.lang_to_combo.currentIndexChanged.connect(self._on_language_changed)
         search_row.addWidget(self.lang_to_combo)
+
+        # BATCH U2.2: opt-in for the pre-U2.2 direction restriction. Off by
+        # default, so a Cyrillic query is found with From=English even when the
+        # matching row lives in the target column (Dmitry's observation).
+        self.restrict_direction_cb = QCheckBox(self.tr("Restrict to language direction"))
+        self.restrict_direction_cb.setToolTip(self.tr(
+            "Off (default): search every TM and termbase in both the source and "
+            "target columns, ignoring the From/To pair.\n"
+            "On: only resources whose language pair matches From \u2192 To are "
+            "searched, and the query must appear in the source-language column."))
+        self.restrict_direction_cb.setChecked(bool(self.restrict_language_direction))
+        self.restrict_direction_cb.toggled.connect(self._on_restrict_direction_toggled)
+        search_row.addWidget(self.restrict_direction_cb)
+        self._update_direction_controls_enabled()
 
         layout.addLayout(search_row)
         
@@ -53748,6 +53783,65 @@ class SuperlookupTab(QWidget):
                 Умная перестановка языков гарантирует, что результаты всегда
                 показываются в правильном порядке."""
         return 'both'
+
+    # BATCH U2.2: settings key for the opt-in direction restriction.
+    RESTRICT_DIRECTION_SETTING = 'superlookup_restrict_language_direction'
+
+    def _load_restrict_direction_pref(self):
+        """Читает флаг «Restrict to language direction» из settings.json
+                (секция general). По умолчанию False: поиск по всем языкам."""
+        mw = self.main_window
+        if mw is None or not hasattr(mw, 'load_general_settings'):
+            return False
+        try:
+            return bool(mw.load_general_settings().get(
+                self.RESTRICT_DIRECTION_SETTING, False))
+        except Exception:
+            return False
+
+    def _save_restrict_direction_pref(self, enabled):
+        """Сохраняет флаг «Restrict to language direction» в settings.json."""
+        mw = self.main_window
+        if mw is None or not hasattr(mw, 'save_general_settings'):
+            return
+        try:
+            prefs = mw.load_general_settings()
+            prefs[self.RESTRICT_DIRECTION_SETTING] = bool(enabled)
+            mw.save_general_settings(prefs)
+        except Exception as e:
+            print(f"[Superlookup] Could not save direction restriction: {e}")
+
+    def _effective_restrict_direction(self):
+        """Актуальное значение флага для поиска.
+
+                Перечитывается из settings.json, чтобы скрытый экземпляр
+                Superlookup (глобальная горячая клавиша) и вкладка/отделённое
+                окно следовали последнему выбору пользователя, даже если флаг
+                переключён в другом экземпляре."""
+        mw = self.main_window
+        if mw is not None and hasattr(mw, 'load_general_settings'):
+            return self._load_restrict_direction_pref()
+        return bool(getattr(self, 'restrict_language_direction', False))
+
+    def _on_restrict_direction_toggled(self, checked):
+        """Флажок «Restrict to language direction» переключён."""
+        self.restrict_language_direction = bool(checked)
+        self._save_restrict_direction_pref(self.restrict_language_direction)
+        self._update_direction_controls_enabled()
+        print(f"[Superlookup] Direction restriction {'enabled' if checked else 'disabled'}")
+
+    def _update_direction_controls_enabled(self):
+        """Серые From/To/↔ при выключенном ограничении направления."""
+        enabled = bool(getattr(self, 'restrict_language_direction', False))
+        for widget in (
+            getattr(self, '_from_label', None),
+            getattr(self, 'lang_from_combo', None),
+            getattr(self, '_swap_btn', None),
+            getattr(self, '_to_label', None),
+            getattr(self, 'lang_to_combo', None),
+        ):
+            if widget is not None:
+                widget.setEnabled(enabled)
     
     def _on_language_changed(self):
         """Обрабатывает смену языка в выпадающем списке (no-op: языковая сводка
@@ -54056,7 +54150,13 @@ class SuperlookupTab(QWidget):
         selected_tm_ids = self.get_selected_tm_ids()
         selected_tb_ids = self.get_selected_termbase_ids()
         search_direction = self.get_search_direction()
-        from_lang, to_lang = self.get_language_filters()
+        # BATCH U2.2: with the restriction OFF (default) the From/To pair is
+        # ignored entirely, so the query is matched against BOTH columns of
+        # every TM / termbase (a Cyrillic query is found with From=English).
+        if self._effective_restrict_direction():
+            from_lang, to_lang = self.get_language_filters()
+        else:
+            from_lang, to_lang = None, None
         tm_search_disabled = not selected_tm_ids
 
         if self.engine:

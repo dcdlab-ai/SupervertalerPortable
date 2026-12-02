@@ -36,6 +36,9 @@ class ChatBackend(QObject):
     chat_cleared = pyqtSignal()
     thinking_started = pyqtSignal()
     thinking_finished = pyqtSignal()
+    # BATCH U2.2: emitted after init_llm_client() rebuilt (or cleared) the
+    # client, so every connected ChatViewWidget can refresh its profile label.
+    llm_client_changed = pyqtSignal()
 
     def __init__(self, parent_app, conversation_file: Path,
                  log_callback: Optional[Callable] = None, parent=None):
@@ -46,6 +49,10 @@ class ChatBackend(QObject):
 
         self.chat_history: List[Dict] = []
         self.llm_client: Optional[LLMClient] = None
+        # Stamp of the settings the current client was built from (BATCH U2.2):
+        # refresh_llm_client() is a cheap no-op while the active profile,
+        # endpoint, model and keys are unchanged.
+        self._client_stamp = None
 
         self.init_llm_client()
         self._load_history()
@@ -94,6 +101,33 @@ class ChatBackend(QObject):
     # LLM client management
     # ------------------------------------------------------------------
 
+    def _active_profile_stamp(self, api_keys):
+        """Snapshot of everything the client is built from.
+
+        BATCH U2.2: refresh_llm_client() runs on every send and on every chat
+        view show; rebuilding (and re-logging) an identical client would be
+        noise, so the stamp short-circuits an unchanged configuration. A
+        profile switch, an endpoint/model/key edit or a settings save produces
+        a different stamp and therefore a rebuilt client.
+        """
+        try:
+            settings = (self._parent_app.load_llm_settings()
+                        if hasattr(self._parent_app, 'load_llm_settings') else None)
+        except Exception:
+            settings = None
+        profile = None
+        if settings is not None and hasattr(self._parent_app, '_get_active_custom_profile'):
+            try:
+                profile = self._parent_app._get_active_custom_profile(settings)
+            except Exception:
+                profile = None
+        return (
+            getattr(self._parent_app, 'current_provider', None),
+            getattr(self._parent_app, 'current_model', None),
+            json.dumps(profile or {}, sort_keys=True, default=str),
+            json.dumps(api_keys or {}, sort_keys=True, default=str),
+        )
+
     def init_llm_client(self) -> None:
         """(Re)initialise the LLM client from parent app settings."""
         try:
@@ -101,6 +135,15 @@ class ChatBackend(QObject):
                 api_keys = self._parent_app.load_api_keys()
             else:
                 api_keys = load_api_keys()
+
+            # BATCH U2.2: the active profile can change while the chat window
+            # stays open (Settings → AI Settings → Save). The client is always
+            # resolved from the CURRENT settings, never from the values
+            # captured when the chat was opened.
+            stamp = self._active_profile_stamp(api_keys)
+            if self.llm_client is not None and stamp == self._client_stamp:
+                return
+            self._client_stamp = stamp
 
             provider = None
             model = None
@@ -141,6 +184,7 @@ class ChatBackend(QObject):
                     # с endpoint клиент не создаётся — иначе openai-SDK ушёл бы
                     # на api.openai.com с ключом-заглушкой.
                     if hasattr(self._parent_app, '_custom_llm_ready') and                             not self._parent_app._custom_llm_ready(settings):
+                        self.llm_client = None
                         self._log("[ChatBackend] Custom LLM profile is not "
                                   "configured — Settings → AI Settings")
                         return
@@ -163,19 +207,43 @@ class ChatBackend(QObject):
                     )
                     self._log(f"[ChatBackend] LLM client: {provider}/{model or 'default'}")
                 else:
+                    self.llm_client = None
                     self._log("[ChatBackend] No API keys found")
             else:
+                self.llm_client = None
                 self._log("[ChatBackend] No LLM provider configured")
 
         except Exception as e:
+            self.llm_client = None
             self._log(f"[ChatBackend] Failed to init LLM client: {e}")
+        finally:
+            # Every view refreshes its label from this signal (BATCH U2.2).
+            self.llm_client_changed.emit()
 
     def refresh_llm_client(self) -> None:
         """Public alias for init_llm_client."""
         self.init_llm_client()
 
     def get_model_display_name(self) -> str:
-        """Return a human-readable model name, e.g. 'claude / claude-sonnet-4-6'."""
+        """Human-readable profile label, e.g. '🔌 Server / index-nailong-9b'.
+
+        BATCH U2.2: the label must name the profile the next request will
+        really use. It is resolved from the CURRENT settings (same source the
+        factory uses at send time), not from the provider/model captured when
+        the chat was opened — that snapshot went stale after switching the
+        active profile, while the request already used the new one.
+        """
+        try:
+            settings = (self._parent_app.load_llm_settings()
+                        if hasattr(self._parent_app, 'load_llm_settings') else None)
+            if settings is not None and hasattr(self._parent_app, '_get_active_custom_profile'):
+                profile = self._parent_app._get_active_custom_profile(settings)
+                if profile and str(profile.get('endpoint') or '').strip():
+                    name = str(profile.get('name') or 'Custom').strip()
+                    model = str(profile.get('model') or '').strip()
+                    return f"🔌 {name} / {model}" if model else f"🔌 {name}"
+        except Exception:
+            pass
         if self.llm_client:
             return f"{self.llm_client.provider} / {self.llm_client.model}"
         return "No model"
