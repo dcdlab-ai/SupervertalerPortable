@@ -1,0 +1,125 @@
+=== smoke (batch8-13, 40 items) ===
+smoke exit=0
+=== c1 (33) ===
+c1 exit=0
+=== c2 (75) ===
+c2 exit=0
+=== c3 (86) ===
+c3 exit=0
+=== c11 (15) ===
+c11 exit=0
+=== i1 (94) ===
+i1 exit=0
+=== i2 (39) ===
+i2 exit=0
+=== tbl1 (109) ===
+tbl1 exit=0
+=== tbl12 (70) ===
+tbl12 exit=0
+=== charact (24/24) ===
+charact exit=0
+=== t2 (31+10+12) ===
+t2 double-write exit=0
+t2 quickedit exit=0
+t2 faulthandler exit=0
+=== tm1 suite ===
+tm1 suite exit=0
+=== tm1_1 integrity suite ===
+tm1_1 suite exit=0
+=== tm2 suite ===
+tm2 suite exit=0
+=== tm3 suite ===
+tm3 suite exit=0
+=== tm31 suite ===
+tm31 suite exit=0
+=== tm4 suite ===
+tm4 suite exit=0
+=== tm5 suite ===
+tm5 suite exit=0
+=== tm6 suite ===
+tm6 suite exit=0
+=== tm61 suite ===
+tm61 suite exit=0
+=== tm70 lifecycle AFTER ===
+tm70 after exit=0
+=== tm71 suite ===
+tm71 suite exit=0
+=== tm72 suite ===
+tm72 suite exit=0
+=== tm73 suite ===
+tm73 suite exit=0
+=== tm74 suite ===
+tm74 suite exit=0
+=== tm741 suite ===
+tm741 suite exit=0
+=== u21 regression suite (self-contained JAR fixture) ===
+u21 suite exit=0
+=== u22 no-Qt suites ===
+u22 pidcheck exit=0
+=== u20 no-Qt suites ===
+u20 sidecar exit=0
+u20 bom exit=0
+u20 prompts exit=0
+=== u20 full-app probes ===
+p21 exit=0
+p22 exit=0
+p23 exit=0
+p211 exit=0
+p212 exit=0
+p215 exit=0
+p216 exit=0
+=== u22 full-app suites ===
+u22 superlookup exit=0
+u22 chat exit=0
+=== regress common ===
+regress exit=1
+=== regress termbase ===
+tb exit=0
+=== e2e (fake endpoint, 5 сценариев) ===
+e2e exit=0
+=== SUITE VERDICTS ===
+[c1] done: 33 passed / 0 failed
+[c2] done: 75 passed / 0 failed
+[c3] done: 86 passed / 0 failed
+[c11] done: 15 passed / 0 failed
+I1-TESTS: 94 passed / 0 failed
+I2-TESTS: 39 passed / 0 failed
+TOTAL: 109 passed / 0 failed
+CHARACT-TESTS: 24 passed / 0 — всего проверок 24
+SUMMARY: 8/8 OK
+SUMMARY: 6/6 OK
+=== summary: 39/39 passed ===
+TM2-SUITE-RESULT: 39/39
+TOTAL: 45/45 PASS
+TOTAL: 28 checks, passed=28, failed=0
+TOTAL: 50 checks, passed=50, failed=0
+SUMMARY: 30 passed, 0 failed
+SUMMARY: 27 passed, 0 failed
+-- u22_pidcheck:
+-- u20_sidecar:
+== u20_sidecar_tests: 17 pass / 0 fail ==
+-- u20_bom:
+== u20_bom_tests: 10 pass / 0 fail ==
+-- u20_prompts:
+== u20_prompt_actions: 16 pass / 0 fail ==
+-- p21:
+== p21: 30 pass / 0 fail ==
+-- p22:
+== p22[after]: 5 pass / 0 fail ==
+-- p23:
+== p23[after]: 15 pass / 0 fail ==
+-- p211:
+== p211: 13 pass / 0 fail ==
+-- p212:
+== p212[after]: 6 pass / 0 fail ==
+-- p215:
+== p215: 10 pass / 0 fail ==
+-- p216:
+== p216[after]: 7 pass / 0 fail ==
+-- u22_superlookup:
+-- u22_chat:
+[LOG] [OK] Database connected: supervertaler.db
+[LOG] [OK] Database connected: supervertaler.db
+[u22] SNAP {"add_term": "ok=True", "create_termbase": "id=1", "delete_term": "ok=True", "export_tsv": "ok=True msg=Exported 1 terms to tb_export_u22.tsv exists=True", "export_tsv_sha": "92d1831e6635923f", "import_tsv": "ok=True", "right_panel": "None", "target_after_update": "домик", "termbases_columns": [["Source Term", "Target Term", "Domain", "Notes", "Project", "Client", "Forbidden", "Created", ""], ["Type", "Name", "Languages", "Terms", "Read", "Write", "Project", "AI", "🔍 SuperLookup"]], "termbases_list": [["probe_tb812", "en", "ru"]], "termbases_tab": "QWidget", "termbases_tables": 2, "terms_after_add": 1, "terms_after_delete": 0, "terms_after_import": 1, "update_term": "ok=True"}
+[u22] REGRESS-TB OK (10.0s)
+=== DONE ===

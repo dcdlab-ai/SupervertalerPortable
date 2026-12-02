@@ -1,0 +1,308 @@
+[USER MODE] Using 'user_data/' folder
+[u22] booting app (1-2 min)...
+[Data Paths] User data: E:\Dev\Work_temp\SupervertalerPortable\u22\suite-chat\iso\Supervertaler
+[LangSettings] Loaded from settings.json: English → Dutch
+📊 Creating database tables...
+✓ Added external_source_path column to translation_memories
+✓ Added external_last_sync_id column to translation_memories
+✓ Added external_last_sync_date column to translation_memories
+✓ Added external_last_mtime column to translation_memories
+✓ Added bridged_to_trados column to translation_memories
+✓ Added superlookup_enabled column to translation_memories (default: included)
+✓ Added url column to termbase_terms
+✓ Added source_abbreviation column to termbase_terms
+✓ Added target_abbreviation column to termbase_terms
+✅ Database tables created and committed successfully
+🔍 Checking database schema for migrations...
+🔍 Found termbase_terms columns: ['case_sensitive', 'client', 'context', 'created_date', 'definition', 'domain', 'forbidden', 'forbidden_terms', 'id', 'is_nontranslatable', 'modified_date', 'note', 'notes', 'part_of_speech', 'priority', 'project', 'project_id', 'source_abbreviation', 'source_lang', 'source_term', 'synonyms', 'target_abbreviation', 'target_lang', 'target_term', 'term_uuid', 'termbase_id', 'tm_source_id', 'url', 'usage_count']
+⚠️ Migration needed - clipboard_history table missing
+⚠️ Migration needed - termbase_synonyms table missing
+⚠️ Migration needed - termbases.ai_inject column missing
+⚠️ Migration needed - translation_units.target_hash index missing
+
+============================================================
+DATABASE MIGRATIONS
+============================================================
+✅ Database schema is up to date
+📊 Creating termbase_synonyms table...
+✅ termbase_synonyms table created successfully
+✅ Synonym table schema is up to date
+📊 Adding 'ai_inject' column to termbases...
+  ✓ Column 'ai_inject' added successfully
+📊 Creating clipboard_history table...
+✅ clipboard_history table created successfully
+✅ translation_units.target_hash ready — reverse exact matches are now indexed
+============================================================
+[LOG] [OK] Database connected: supervertaler.db
+📊 Creating database tables...
+✅ Database tables created and committed successfully
+🔍 Checking database schema for migrations...
+🔍 Found termbase_terms columns: ['case_sensitive', 'client', 'context', 'created_date', 'definition', 'domain', 'forbidden', 'forbidden_terms', 'id', 'is_nontranslatable', 'modified_date', 'note', 'notes', 'part_of_speech', 'priority', 'project', 'project_id', 'source_abbreviation', 'source_lang', 'source_term', 'synonyms', 'target_abbreviation', 'target_lang', 'target_term', 'term_uuid', 'termbase_id', 'tm_source_id', 'url', 'usage_count']
+✅ Database schema is current - checking UUIDs...
+[LOG] [OK] Database connected: supervertaler.db
+[LOG] 🔌 Table signals connected: currentCellChanged, itemClicked, cellDoubleClicked, itemSelectionChanged
+[LOG] TM Browser: Loaded 0 entries
+[LOG] TM statistics refreshed
+[LOG] 📋 Refreshing termbase list (project_id: 0)
+[LOG]   Found 0 termbase(s) in database
+[LOG] ✓ Prompt library already migrated (or no old structure found)
+[LOG] ✓ Prompt library migration completed successfully
+[LOG]   ✓ Created default prompt: Default Translation Prompt
+[LOG]   ✓ Created default prompt: Default Proofreading Prompt
+[LOG]   ✓ Created default prompt: UK to US English Localization
+[LOG]   ✓ Created default prompt: Assess how I translated the current segment
+[LOG]   ✓ Created default prompt: Define
+[LOG]   ✓ Created default prompt: Explain selection (in general)
+[LOG] ✓ Loaded 6 prompts from unified library
+[LOG] [ChatBackend] LLM client: custom_openai/model-a
+[LOG] ✓ Attachment directories initialized: E:\Dev\Work_temp\SupervertalerPortable\u22\suite-chat\iso\Supervertaler\workbench\ai_assistant
+[Superlookup] SuperlookupTab.__init__ called
+[Superlookup] theme_manager: False
+[Superlookup] Successfully imported SuperlookupEngine
+[Global Hotkeys] Manager available: True
+[LOG] [Global Hotkeys] Manager available: True
+[Global Hotkeys] Registering: ctrl+alt+q
+[LOG] [Global Hotkeys] Registering: ctrl+alt+q
+[GlobalHotkeyManager] Registered ctrl+alt+q (WinAPI)
+[Global Hotkeys] Started: True
+[LOG] [Global Hotkeys] Started: True
+⌨ [Global Hotkeys] Registered via winapi: ctrl+alt+q
+[LOG] ⌨ [Global Hotkeys] Registered via winapi: ctrl+alt+q
+[LOG] ⌨ Global hotkeys registered (Ctrl+Alt+Q)
+[LOG] Welcome to Supervertaler Workbench v1.10.371
+[LOG] Supervertaler: The Ultimate Translation Workbench.
+[LOG] Auto backup enabled: every 5 minute(s)
+[LOG] ✓ UI chrome: compact
+[u22] booted
+[LOG] ✓ Alternating row colors applied
+PASS  C0 chat view exists
+[LOG] [ChatBackend] Sending to custom_openai/model-a
+[LOG] [ChatBackend] Response: 12 chars, 7 in / 5 out, cost unknown, 0.7s
+[LOG] [DEBUG] Original response length: 12 chars
+[LOG] [DEBUG] First 200 chars: reply from A
+[LOG] [DEBUG] After fence stripping length: 12 chars
+[LOG] [DEBUG] After fence stripping first 200 chars: reply from A
+[LOG] [DEBUG] Found 0 ACTION blocks
+PASS  C1 label names profile A + model-a
+PASS  C1 request reaches endpoint A
+PASS  C1 assistant reply from A
+PASS  C2 AI Settings page found
+[LOG] [ChatBackend] LLM client: custom_openai/model-b
+[LOG] ✓ AI settings saved: Provider=custom_openai, Model=model-b
+[Superlookup] SuperlookupTab.__init__ called
+[Superlookup] theme_manager: True
+[Superlookup] Successfully imported SuperlookupEngine
+PASS  C2 label refreshed to B immediately
+PASS  C2 label no longer shows A
+PASS  C2 client rebuilt to B
+PASS  C2 log line shows B
+[LOG] [ChatBackend] Sending to custom_openai/model-b
+[CrossPlatformKeySender] AHK not found – will use PowerShell fallback
+[LOG] [ChatBackend] Response: 12 chars, 7 in / 5 out, cost unknown, 0.0s
+[LOG] [DEBUG] Original response length: 12 chars
+[LOG] [DEBUG] First 200 chars: reply from B
+[LOG] [DEBUG] After fence stripping length: 12 chars
+[LOG] [DEBUG] After fence stripping first 200 chars: reply from B
+[LOG] [DEBUG] Found 0 ACTION blocks
+PASS  C3 request reaches endpoint B
+PASS  C3 reply from B; label still B
+[LOG] [ChatBackend] LLM client: custom_openai/model-a
+[LOG] ✓ AI settings saved: Provider=custom_openai, Model=model-a
+[LOG] [ChatBackend] Sending to custom_openai/model-a
+[LOG] [ChatBackend] Response: 12 chars, 7 in / 5 out, cost unknown, 0.0s
+[LOG] [DEBUG] Original response length: 12 chars
+[LOG] [DEBUG] First 200 chars: reply from A
+[LOG] [DEBUG] After fence stripping length: 12 chars
+[LOG] [DEBUG] After fence stripping first 200 chars: reply from A
+[LOG] [DEBUG] Found 0 ACTION blocks
+PASS  C4 back on A: label + request
+PASS  C5 endpoint field found
+[LOG] [ChatBackend] LLM client: custom_openai/model-a
+[LOG] ✓ AI settings saved: Provider=custom_openai, Model=model-a
+[LOG] [ChatBackend] Sending to custom_openai/model-a
+[LOG] [ChatBackend] Error: Cannot connect to 127.0.0.1:1 within 15 s — host unreachable or server stopped — profile 'A'.
+[LOG] [AI Assistant] ❌ ERROR: Traceback (most recent call last):
+  File "E:\Dev\python-embed\Lib\site-packages\httpx2\_transports\default.py", line 98, in map_httpcore_exceptions
+    yield
+  File "E:\Dev\python-embed\Lib\site-packages\httpx2\_transports\default.py", line 245, in handle_request
+    resp = self._pool.handle_request(req)
+  File "E:\Dev\python-embed\Lib\site-packages\httpcore2\_sync\connection_pool.py", line 242, in handle_request
+    raise exc from None
+  File "E:\Dev\python-embed\Lib\site-packages\httpcore2\_sync\connection_pool.py", line 224, in handle_request
+    response = connection.handle_request(pool_request.request)
+  File "E:\Dev\python-embed\Lib\site-packages\httpcore2\_sync\connection.py", line 94, in handle_request
+    raise exc
+  File "E:\Dev\python-embed\Lib\site-packages\httpcore2\_sync\connection.py", line 74, in handle_request
+    stream = self._connect(request)
+  File "E:\Dev\python-embed\Lib\site-packages\httpcore2\_sync\connection.py", line 117, in _connect
+    stream = self._network_backend.connect_tcp(**kwargs)
+  File "E:\Dev\python-embed\Lib\site-packages\httpcore2\_backends\sync.py", line 203, in connect_tcp
+    with map_exceptions(exc_map):
+         ~~~~~~~~~~~~~~^^^^^^^^^
+  File "contextlib.py", line 162, in __exit__
+  File "E:\Dev\python-embed\Lib\site-packages\httpcore2\_exceptions.py", line 17, in map_exceptions
+    raise to_exc(exc) from exc
+httpcore2.ConnectError: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "E:\Dev\python-embed\Lib\site-packages\openai\_base_client.py", line 1148, in request
+    response = self._send_request(
+        request,
+        stream=stream or self._should_stream_response_body(request=request),
+        **kwargs,
+    )
+  File "E:\Dev\python-embed\Lib\site-packages\openai\_client.py", line 601, in _send_request
+    response = self._send_with_auth_retry(request, stream=stream, **kwargs)
+  File "E:\Dev\python-embed\Lib\site-packages\openai\_client.py", line 580, in _send_with_auth_retry
+    response = super()._send_request(request, stream=stream, **kwargs)
+  File "E:\Dev\python-embed\Lib\site-packages\openai\_base_client.py", line 1069, in _send_request
+    return self._client.send(request, stream=stream, **kwargs)
+           ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\Dev\python-embed\Lib\site-packages\httpx2\_client.py", line 980, in send
+    response = self._send_handling_auth(
+        request,
+    ...<2 lines>...
+        history=[],
+    )
+  File "E:\Dev\python-embed\Lib\site-packages\httpx2\_client.py", line 1008, in _send_handling_auth
+    response = self._send_handling_redirects(
+        request,
+        follow_redirects=follow_redirects,
+        history=history,
+    )
+  File "E:\Dev\python-embed\Lib\site-packages\httpx2\_client.py", line 1043, in _send_handling_redirects
+    response = self._send_single_request(request)
+  File "E:\Dev\python-embed\Lib\site-packages\httpx2\_client.py", line 1076, in _send_single_request
+    response = transport.handle_request(request)
+  File "E:\Dev\python-embed\Lib\site-packages\httpx2\_transports\default.py", line 244, in handle_request
+    with map_httpcore_exceptions():
+         ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "contextlib.py", line 162, in __exit__
+  File "E:\Dev\python-embed\Lib\site-packages\httpx2\_transports\default.py", line 115, in map_httpcore_exceptions
+    raise mapped_exc(message) from exc
+httpx2.ConnectError: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "E:\Dev\SupervertalerPortable\modules\llm_clients.py", line 861, in _call_openai_with_usage
+    response = client.chat.completions.create(**api_params)
+  File "E:\Dev\python-embed\Lib\site-packages\openai\_utils\_utils.py", line 298, in wrapper
+    return func(*args, **kwargs)
+  File "E:\Dev\python-embed\Lib\site-packages\openai\resources\chat\completions\completions.py", line 1318, in create
+    return self._post(
+           ~~~~~~~~~~^
+        "/chat/completions",
+        ^^^^^^^^^^^^^^^^^^^^
+    ...<53 lines>...
+        stream_cls=Stream[ChatCompletionChunk],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "E:\Dev\python-embed\Lib\site-packages\openai\_base_client.py", line 1440, in post
+    return cast(ResponseT, self.request(cast_to, opts, stream=stream, stream_cls=stream_cls))
+                           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\Dev\python-embed\Lib\site-packages\openai\_base_client.py", line 1183, in request
+    raise APIConnectionError(request=request) from err
+openai.APIConnectionError: Connection error.
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "E:\Dev\SupervertalerPortable\modules\unified_prompt_manager_qt.py", line 6352, in _context_aware_send
+    response, metadata = self.chat_backend.send_ai_request(
+                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        context, system_prompt, images=images
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "E:\Dev\SupervertalerPortable\modules\chat_backend.py", line 278, in send_ai_request
+    response_text, usage = self.llm_client.translate_with_usage(
+                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        text="",
+        ^^^^^^^^
+    ...<5 lines>...
+        images=images,
+        ^^^^^^^^^^^^^^
+    )
+    ^
+  File "E:\Dev\SupervertalerPortable\modules\llm_clients.py", line 727, in translate_with_usage
+    result, usage = self._call_openai_with_usage(
+                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        prompt, max_tokens=max_tokens, images=images,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        system_prompt=system_prompt, enable_prompt_caching=enable_prompt_caching,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        lenient_on_truncation=skip_cleaning)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\Dev\SupervertalerPortable\modules\llm_clients.py", line 882, in _call_openai_with_usage
+    raise _connection_error() from exc
+modules.llm_clients.LLMConnectionError: Cannot connect to 127.0.0.1:1 within 15 s — host unreachable or server stopped — profile 'A'.
+
+[LOG] ℹ️ Okapi sidecar not installed yet – will offer to download on first DOCX import
+PASS  C5 error names profile A and the dead host
+[LOG] [ChatBackend] LLM client: custom_openai/model-a
+[LOG] ✓ AI settings saved: Provider=custom_openai, Model=model-a
+[Superlookup] pynput hotkey manager stopped
+[u22] re-booting app for the restart case...
+[Data Paths] User data: E:\Dev\Work_temp\SupervertalerPortable\u22\suite-chat\iso\Supervertaler
+[LangSettings] Loaded from settings.json: English → Dutch
+📊 Creating database tables...
+✅ Database tables created and committed successfully
+🔍 Checking database schema for migrations...
+🔍 Found termbase_terms columns: ['case_sensitive', 'client', 'context', 'created_date', 'definition', 'domain', 'forbidden', 'forbidden_terms', 'id', 'is_nontranslatable', 'modified_date', 'note', 'notes', 'part_of_speech', 'priority', 'project', 'project_id', 'source_abbreviation', 'source_lang', 'source_term', 'synonyms', 'target_abbreviation', 'target_lang', 'target_term', 'term_uuid', 'termbase_id', 'tm_source_id', 'url', 'usage_count']
+✅ Database schema is current - checking UUIDs...
+[LOG] [OK] Database connected: supervertaler.db
+📊 Creating database tables...
+✅ Database tables created and committed successfully
+🔍 Checking database schema for migrations...
+🔍 Found termbase_terms columns: ['case_sensitive', 'client', 'context', 'created_date', 'definition', 'domain', 'forbidden', 'forbidden_terms', 'id', 'is_nontranslatable', 'modified_date', 'note', 'notes', 'part_of_speech', 'priority', 'project', 'project_id', 'source_abbreviation', 'source_lang', 'source_term', 'synonyms', 'target_abbreviation', 'target_lang', 'target_term', 'term_uuid', 'termbase_id', 'tm_source_id', 'url', 'usage_count']
+✅ Database schema is current - checking UUIDs...
+[LOG] [OK] Database connected: supervertaler.db
+[LOG] 🔌 Table signals connected: currentCellChanged, itemClicked, cellDoubleClicked, itemSelectionChanged
+[LOG] TM Browser: Loaded 0 entries
+[LOG] TM statistics refreshed
+[LOG] 📋 Refreshing termbase list (project_id: 0)
+[LOG]   Found 0 termbase(s) in database
+[LOG] ✓ Prompt library already migrated (or no old structure found)
+[LOG] ✓ Prompt library migration completed successfully
+[LOG] ✓ Loaded 6 prompts from unified library
+[LOG] [ChatBackend] LLM client: custom_openai/model-a
+[LOG] [ChatBackend] Loaded 8 messages
+[LOG] ✓ Attachment directories initialized: E:\Dev\Work_temp\SupervertalerPortable\u22\suite-chat\iso\Supervertaler\workbench\ai_assistant
+[Superlookup] SuperlookupTab.__init__ called
+[Superlookup] theme_manager: False
+[Superlookup] Successfully imported SuperlookupEngine
+[Global Hotkeys] Manager available: True
+[LOG] [Global Hotkeys] Manager available: True
+[Global Hotkeys] Registering: ctrl+alt+q
+[LOG] [Global Hotkeys] Registering: ctrl+alt+q
+[GlobalHotkeyManager] Registered ctrl+alt+q (WinAPI)
+[Global Hotkeys] Started: True
+[LOG] [Global Hotkeys] Started: True
+⌨ [Global Hotkeys] Registered via winapi: ctrl+alt+q
+[LOG] ⌨ [Global Hotkeys] Registered via winapi: ctrl+alt+q
+[LOG] ⌨ Global hotkeys registered (Ctrl+Alt+Q)
+[LOG] Welcome to Supervertaler Workbench v1.10.371
+[LOG] Supervertaler: The Ultimate Translation Workbench.
+[LOG] Auto backup enabled: every 5 minute(s)
+[LOG] ✓ UI chrome: compact
+[Superlookup] SuperlookupTab.__init__ called
+[Superlookup] theme_manager: True
+[Superlookup] Successfully imported SuperlookupEngine
+[LOG] ✓ Alternating row colors applied
+PASS  C6 restart: label names the persisted profile A
+[LOG] [ChatBackend] Sending to custom_openai/model-a
+[LOG] [ChatBackend] Response: 12 chars, 7 in / 5 out, cost unknown, 0.0s
+[LOG] [DEBUG] Original response length: 12 chars
+[LOG] [DEBUG] First 200 chars: reply from A
+[LOG] [DEBUG] After fence stripping length: 12 chars
+[LOG] [DEBUG] After fence stripping first 200 chars: reply from A
+[LOG] [DEBUG] Found 0 ACTION blocks
+PASS  C6 restart: send reaches endpoint A
+
+SUITE U2.2 chat: 16 pass, 0 fail
+QThreadStorage: entry 1 destroyed before end of thread 0x1aca8f99420
+QThreadStorage: entry 0 destroyed before end of thread 0x1aca8f99420

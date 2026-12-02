@@ -1,0 +1,19 @@
+PASS  T1 decode invalid bytes (no raise)
+PASS  T1 decode bytes keeps text
+PASS  T1 decode str passthrough
+PASS  T1 decode None -> ''
+PASS  T2 invalid bytes + our jar -> True
+PASS  T2 wmic queried first
+PASS  T3 missing wmic -> True via PowerShell
+PASS  T3 PowerShell fallback invoked
+PASS  T4 empty wmic -> PowerShell
+PASS  T5 all queries fail -> False
+PASS  T5 spawn error -> False
+PASS  T6 foreign sidecar dir -> False
+PASS  T6 garbage listing -> False
+Process 4777 holding port 13572 is not our sidecar – leaving it alone
+PASS  T7 foreign PID not killed
+PASS  T8 own python PID -> False (real read)
+PASS  T8 real identity read returns str
+
+SUITE U2.2 pidcheck: 16 pass, 0 fail

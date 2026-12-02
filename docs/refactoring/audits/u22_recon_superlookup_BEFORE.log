@@ -1,0 +1,172 @@
+[USER MODE] Using 'user_data/' folder
+[recon] booting app (1-2 min)...
+[Data Paths] User data: E:\Dev\Work_temp\SupervertalerPortable\u22\recon-superlookup-before\iso\Supervertaler
+[LangSettings] Loaded from settings.json: English → Dutch
+📊 Creating database tables...
+✓ Added external_source_path column to translation_memories
+✓ Added external_last_sync_id column to translation_memories
+✓ Added external_last_sync_date column to translation_memories
+✓ Added external_last_mtime column to translation_memories
+✓ Added bridged_to_trados column to translation_memories
+✓ Added superlookup_enabled column to translation_memories (default: included)
+✓ Added url column to termbase_terms
+✓ Added source_abbreviation column to termbase_terms
+✓ Added target_abbreviation column to termbase_terms
+✅ Database tables created and committed successfully
+🔍 Checking database schema for migrations...
+🔍 Found termbase_terms columns: ['case_sensitive', 'client', 'context', 'created_date', 'definition', 'domain', 'forbidden', 'forbidden_terms', 'id', 'is_nontranslatable', 'modified_date', 'note', 'notes', 'part_of_speech', 'priority', 'project', 'project_id', 'source_abbreviation', 'source_lang', 'source_term', 'synonyms', 'target_abbreviation', 'target_lang', 'target_term', 'term_uuid', 'termbase_id', 'tm_source_id', 'url', 'usage_count']
+⚠️ Migration needed - clipboard_history table missing
+⚠️ Migration needed - termbase_synonyms table missing
+⚠️ Migration needed - termbases.ai_inject column missing
+⚠️ Migration needed - translation_units.target_hash index missing
+
+============================================================
+DATABASE MIGRATIONS
+============================================================
+✅ Database schema is up to date
+📊 Creating termbase_synonyms table...
+✅ termbase_synonyms table created successfully
+✅ Synonym table schema is up to date
+📊 Adding 'ai_inject' column to termbases...
+  ✓ Column 'ai_inject' added successfully
+📊 Creating clipboard_history table...
+✅ clipboard_history table created successfully
+✅ translation_units.target_hash ready — reverse exact matches are now indexed
+============================================================
+[LOG] [OK] Database connected: supervertaler.db
+📊 Creating database tables...
+✅ Database tables created and committed successfully
+🔍 Checking database schema for migrations...
+🔍 Found termbase_terms columns: ['case_sensitive', 'client', 'context', 'created_date', 'definition', 'domain', 'forbidden', 'forbidden_terms', 'id', 'is_nontranslatable', 'modified_date', 'note', 'notes', 'part_of_speech', 'priority', 'project', 'project_id', 'source_abbreviation', 'source_lang', 'source_term', 'synonyms', 'target_abbreviation', 'target_lang', 'target_term', 'term_uuid', 'termbase_id', 'tm_source_id', 'url', 'usage_count']
+✅ Database schema is current - checking UUIDs...
+[LOG] [OK] Database connected: supervertaler.db
+[LOG] 🔌 Table signals connected: currentCellChanged, itemClicked, cellDoubleClicked, itemSelectionChanged
+[LOG] TM Browser: Loaded 0 entries
+[LOG] TM statistics refreshed
+[LOG] 📋 Refreshing termbase list (project_id: 0)
+[LOG]   Found 0 termbase(s) in database
+[LOG] ✓ Prompt library already migrated (or no old structure found)
+[LOG] ✓ Prompt library migration completed successfully
+[LOG]   ✓ Created default prompt: Default Translation Prompt
+[LOG]   ✓ Created default prompt: Default Proofreading Prompt
+[LOG]   ✓ Created default prompt: UK to US English Localization
+[LOG]   ✓ Created default prompt: Assess how I translated the current segment
+[LOG]   ✓ Created default prompt: Define
+[LOG]   ✓ Created default prompt: Explain selection (in general)
+[LOG] ✓ Loaded 6 prompts from unified library
+[LOG] [ChatBackend] Custom LLM profile is not configured — Settings → AI Settings
+[LOG] ✓ Attachment directories initialized: E:\Dev\Work_temp\SupervertalerPortable\u22\recon-superlookup-before\iso\Supervertaler\workbench\ai_assistant
+[Superlookup] SuperlookupTab.__init__ called
+[Superlookup] theme_manager: False
+[Superlookup] Successfully imported SuperlookupEngine
+[Global Hotkeys] Manager available: True
+[LOG] [Global Hotkeys] Manager available: True
+[Global Hotkeys] Registering: ctrl+alt+q
+[LOG] [Global Hotkeys] Registering: ctrl+alt+q
+[GlobalHotkeyManager] Registered ctrl+alt+q (WinAPI)
+[Global Hotkeys] Started: True
+[LOG] [Global Hotkeys] Started: True
+⌨ [Global Hotkeys] Registered via winapi: ctrl+alt+q
+[LOG] ⌨ [Global Hotkeys] Registered via winapi: ctrl+alt+q
+[LOG] ⌨ Global hotkeys registered (Ctrl+Alt+Q)
+[LOG] Welcome to Supervertaler Workbench v1.10.371
+[LOG] Supervertaler: The Ultimate Translation Workbench.
+[LOG] Auto backup enabled: every 5 minute(s)
+[LOG] ✓ UI chrome: compact
+[recon] booted
+[LOG] ✓ Alternating row colors applied
+[LOG] ✓ Created TM: EN-RU TM (ID: 1, tm_id: en_ru)
+[LOG] ✓ Created TM: RU-EN TM (ID: 2, tm_id: ru_en)
+[LOG] ✓ Created termbase: TB EN-RU (ID: 1)
+[LOG] ✓ Added term to termbase 1: cat → кошка
+[LOG] ✓ Created termbase: TB RU-EN (ID: 2)
+[LOG] ✓ Added term to termbase 2: кошка → cat
+[Superlookup] SuperlookupTab.__init__ called
+[Superlookup] theme_manager: True
+[Superlookup] Successfully imported SuperlookupEngine
+[recon] switching to SuperLookup: True
+[CrossPlatformKeySender] AHK not found – will use PowerShell fallback
+[LOG] ℹ️ Okapi sidecar not installed yet – will offer to download on first DOCX import
+[recon] tab built: True
+
+=== SuperLookup BEFORE (current code) ===
+[DEBUG] SuperlookupEngine.search_tm: Using concordance_search with tm_ids=['en_ru', 'ru_en'], direction=both, source_lang=['en'], target_lang=['ru']
+[DEBUG] SuperlookupEngine.search_tm: Concordance search returned 0 matches
+[DEBUG search_termbases] Called with text='лиса...', source_lang='['en']' (norm: ['en']), target_lang='['ru']' (norm: ['ru'])
+[DEBUG search_termbases] termbase_mgr: True, db_manager: True, main_window: True
+[DEBUG search_termbases] Checking TB 'TB EN-RU': source='en' (norm: 'en'), target='ru' (norm: 'ru')
+[DEBUG search_termbases] Searching in 'TB EN-RU'
+[DEBUG search_termbases] Checking TB 'TB RU-EN': source='ru' (norm: 'ru'), target='en' (norm: 'en')
+[DEBUG search_termbases] Searching in 'TB RU-EN'
+TM en->ru Cyrillic 'лиса': TM rows=0 names=[] termbase rows=0
+[DEBUG] SuperlookupEngine.search_tm: Using concordance_search with tm_ids=['en_ru', 'ru_en'], direction=both, source_lang=['en'], target_lang=['ru']
+[DEBUG] SuperlookupEngine.search_tm: Concordance search returned 2 matches
+[Superlookup] Extracted: source='The quick brown fox....', target='Быстрая коричневая лиса....'
+[Superlookup] Extracted: source='Быстрая коричневая лиса....', target='The quick brown fox....'
+[DEBUG search_termbases] Called with text='quick...', source_lang='['en']' (norm: ['en']), target_lang='['ru']' (norm: ['ru'])
+[DEBUG search_termbases] termbase_mgr: True, db_manager: True, main_window: True
+[DEBUG search_termbases] Checking TB 'TB EN-RU': source='en' (norm: 'en'), target='ru' (norm: 'ru')
+[DEBUG search_termbases] Searching in 'TB EN-RU'
+[DEBUG search_termbases] Checking TB 'TB RU-EN': source='ru' (norm: 'ru'), target='en' (norm: 'en')
+[DEBUG search_termbases] Searching in 'TB RU-EN'
+TM en->ru Latin 'quick': TM rows=2 names=['EN-RU TM', 'RU-EN TM'] termbase rows=0
+[DEBUG] SuperlookupEngine.search_tm: Using concordance_search with tm_ids=['en_ru', 'ru_en'], direction=both, source_lang=['ru'], target_lang=['en']
+[DEBUG] SuperlookupEngine.search_tm: Concordance search returned 0 matches
+[DEBUG search_termbases] Called with text='quick...', source_lang='['ru']' (norm: ['ru']), target_lang='['en']' (norm: ['en'])
+[DEBUG search_termbases] termbase_mgr: True, db_manager: True, main_window: True
+[DEBUG search_termbases] Checking TB 'TB EN-RU': source='en' (norm: 'en'), target='ru' (norm: 'ru')
+[DEBUG search_termbases] Searching in 'TB EN-RU'
+[DEBUG search_termbases] Checking TB 'TB RU-EN': source='ru' (norm: 'ru'), target='en' (norm: 'en')
+[DEBUG search_termbases] Searching in 'TB RU-EN'
+TM ru->en Latin 'quick': TM rows=0 names=[] termbase rows=0
+[DEBUG] SuperlookupEngine.search_tm: Using concordance_search with tm_ids=['en_ru', 'ru_en'], direction=both, source_lang=['ru'], target_lang=['en']
+[DEBUG] SuperlookupEngine.search_tm: Concordance search returned 2 matches
+[Superlookup] Extracted: source='The quick brown fox....', target='Быстрая коричневая лиса....'
+[Superlookup] Extracted: source='Быстрая коричневая лиса....', target='The quick brown fox....'
+[DEBUG search_termbases] Called with text='лиса...', source_lang='['ru']' (norm: ['ru']), target_lang='['en']' (norm: ['en'])
+[DEBUG search_termbases] termbase_mgr: True, db_manager: True, main_window: True
+[DEBUG search_termbases] Checking TB 'TB EN-RU': source='en' (norm: 'en'), target='ru' (norm: 'ru')
+[DEBUG search_termbases] Searching in 'TB EN-RU'
+[DEBUG search_termbases] Checking TB 'TB RU-EN': source='ru' (norm: 'ru'), target='en' (norm: 'en')
+[DEBUG search_termbases] Searching in 'TB RU-EN'
+TM ru->en Cyrillic 'лиса': TM rows=2 names=['EN-RU TM', 'RU-EN TM'] termbase rows=0
+[DEBUG] SuperlookupEngine.search_tm: Using concordance_search with tm_ids=['en_ru', 'ru_en'], direction=both, source_lang=['en'], target_lang=['ru']
+[DEBUG] SuperlookupEngine.search_tm: Concordance search returned 0 matches
+[DEBUG search_termbases] Called with text='кошка...', source_lang='['en']' (norm: ['en']), target_lang='['ru']' (norm: ['ru'])
+[DEBUG search_termbases] termbase_mgr: True, db_manager: True, main_window: True
+[DEBUG search_termbases] Checking TB 'TB EN-RU': source='en' (norm: 'en'), target='ru' (norm: 'ru')
+[DEBUG search_termbases] Searching in 'TB EN-RU'
+[DEBUG search_termbases] Checking TB 'TB RU-EN': source='ru' (norm: 'ru'), target='en' (norm: 'en')
+[DEBUG search_termbases] Searching in 'TB RU-EN'
+TB en->ru Cyrillic 'кошка': TM rows=0 names=[] termbase rows=1
+[DEBUG] SuperlookupEngine.search_tm: Using concordance_search with tm_ids=['en_ru', 'ru_en'], direction=both, source_lang=['en'], target_lang=['ru']
+[DEBUG] SuperlookupEngine.search_tm: Concordance search returned 0 matches
+[DEBUG search_termbases] Called with text='cat...', source_lang='['en']' (norm: ['en']), target_lang='['ru']' (norm: ['ru'])
+[DEBUG search_termbases] termbase_mgr: True, db_manager: True, main_window: True
+[DEBUG search_termbases] Checking TB 'TB EN-RU': source='en' (norm: 'en'), target='ru' (norm: 'ru')
+[DEBUG search_termbases] Searching in 'TB EN-RU'
+[DEBUG search_termbases] Checking TB 'TB RU-EN': source='ru' (norm: 'ru'), target='en' (norm: 'en')
+[DEBUG search_termbases] Searching in 'TB RU-EN'
+TB en->ru Latin 'cat': TM rows=0 names=[] termbase rows=1
+[DEBUG] SuperlookupEngine.search_tm: Using concordance_search with tm_ids=['en_ru', 'ru_en'], direction=both, source_lang=['ru'], target_lang=['en']
+[DEBUG] SuperlookupEngine.search_tm: Concordance search returned 0 matches
+[DEBUG search_termbases] Called with text='cat...', source_lang='['ru']' (norm: ['ru']), target_lang='['en']' (norm: ['en'])
+[DEBUG search_termbases] termbase_mgr: True, db_manager: True, main_window: True
+[DEBUG search_termbases] Checking TB 'TB EN-RU': source='en' (norm: 'en'), target='ru' (norm: 'ru')
+[DEBUG search_termbases] Searching in 'TB EN-RU'
+[DEBUG search_termbases] Checking TB 'TB RU-EN': source='ru' (norm: 'ru'), target='en' (norm: 'en')
+[DEBUG search_termbases] Searching in 'TB RU-EN'
+TB ru->en Latin 'cat': TM rows=0 names=[] termbase rows=1
+[DEBUG] SuperlookupEngine.search_tm: Using concordance_search with tm_ids=['en_ru', 'ru_en'], direction=both, source_lang=['ru'], target_lang=['en']
+[DEBUG] SuperlookupEngine.search_tm: Concordance search returned 0 matches
+[DEBUG search_termbases] Called with text='кошка...', source_lang='['ru']' (norm: ['ru']), target_lang='['en']' (norm: ['en'])
+[DEBUG search_termbases] termbase_mgr: True, db_manager: True, main_window: True
+[DEBUG search_termbases] Checking TB 'TB EN-RU': source='en' (norm: 'en'), target='ru' (norm: 'ru')
+[DEBUG search_termbases] Searching in 'TB EN-RU'
+[DEBUG search_termbases] Checking TB 'TB RU-EN': source='ru' (norm: 'ru'), target='en' (norm: 'en')
+[DEBUG search_termbases] Searching in 'TB RU-EN'
+TB ru->en Cyrillic 'кошка': TM rows=0 names=[] termbase rows=1
+
+=== recon done ===
+QThreadStorage: entry 1 destroyed before end of thread 0x144c6dba370
+QThreadStorage: entry 0 destroyed before end of thread 0x144c6dba370

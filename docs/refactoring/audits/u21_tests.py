@@ -1,6 +1,11 @@
 """BATCH U2.1 suite 'after' (fixed code in E:\\Dev\\SupervertalerPortable).
 
-Covers, against the REAL bundled JAR 0.1.8 where possible:
+U2.2 fixture fix: the suite no longer depends on an INSTALLED product JAR.
+ T5/T9 use a local empty placeholder jar (the 0.2.0 gate reads the version
+ stamp first, so the jar body is irrelevant), and T10 builds its own runnable
+ sleeper JAR with the JDK's javac/jar — so the suite is self-contained.
+
+Covers:
  T1  client picks a free loopback port + fresh per-instance token;
  T2  explicit port still honoured;
  T3  token passed via env, never on the command line (fake Popen);
@@ -10,9 +15,9 @@ Covers, against the REAL bundled JAR 0.1.8 where possible:
  T6  version gate helper: parseable old/new, unparseable -> allowed;
  T7  basename_safe: .., absolute, separators, reserved chars, empty;
  T8  checksum: correct digest accepted, wrong digest rejected (old JAR kept);
- T9  LIVE with real JAR 0.1.8 via the fixed client start(): refused
+ T9  LIVE with a 0.1.8 stamp via the fixed client start(): refused
      (gate) -> nothing spawned;
- T10 LIVE fake sidecar 0.2.0 (HTTP server with token check) + real JVM
+ T10 LIVE fake sidecar 0.2.0 (HTTP server with token check) + a real JVM
      stopped by PID via stop() leaves no process behind.
 """
 import hashlib, http.server, json, os, shutil, subprocess, sys, threading, time
@@ -24,8 +29,44 @@ import modules.okapi_sidecar as osc
 from modules.okapi_sidecar import OkapiSidecar, basename_safe
 
 STAGE = os.path.dirname(os.path.abspath(__file__))
-JAVA = r'C:\Program Files\Eclipse Adoptium\jdk-25.0.3.9-hotspot\bin\java.exe'
-JAR_018 = r'D:\Supervertaler_clean\Supervertaler\okapi-sidecar\okapi-sidecar.jar'
+JDK_BIN = r'C:\Program Files\Eclipse Adoptium\jdk-25.0.3.9-hotspot\bin'
+JAVA = os.path.join(JDK_BIN, 'java.exe')
+
+
+def run_text(cmd):
+    """Run a Windows listing tool without failing on localized output.
+
+    U2.2: tasklist/netstat print in the OEM code page (e.g. cp866 on a
+    Russian Windows) and this runtime decodes text=True as UTF-8, so a stray
+    Cyrillic byte raised UnicodeDecodeError mid-battery. Explicit UTF-8 +
+    replace keeps the ASCII parts (PID, 'java.exe', 'LISTENING') usable.
+    """
+    return subprocess.run(cmd, capture_output=True, encoding='utf-8',
+                          errors='replace').stdout
+
+
+def build_sleeper_jar(where):
+    """Compile a tiny long-running class into a runnable jar (T10 fixture).
+
+    U2.2: the old T10 launched the product's installed okapi-sidecar.jar,
+    which made the suite fail on a checkout without the build. The PID-stop
+    behaviour under test is process-level, so any live JVM works.
+    """
+    os.makedirs(where, exist_ok=True)
+    src = os.path.join(where, 'Sleeper.java')
+    with open(src, 'w', encoding='utf-8') as f:
+        f.write("public class Sleeper { public static void main(String[] a) "
+                "throws Exception { Thread.sleep(120000); } }\n")
+    subprocess.run([os.path.join(JDK_BIN, 'javac.exe'), '-d', where, src],
+                   check=True, capture_output=True, timeout=120)
+    manifest = os.path.join(where, 'MANIFEST.MF')
+    with open(manifest, 'w', encoding='utf-8', newline='\n') as f:
+        f.write("Manifest-Version: 1.0\nMain-Class: Sleeper\n\n")
+    jar_path = os.path.join(where, 'sleeper.jar')
+    subprocess.run([os.path.join(JDK_BIN, 'jar.exe'), 'cfm', jar_path,
+                    manifest, '-C', where, 'Sleeper.class'],
+                   check=True, capture_output=True, timeout=120)
+    return jar_path
 
 PASS, FAIL = [], []
 
@@ -108,19 +149,19 @@ check("T4 all carry bearer",
 
 # ── T5 gate: pre-0.2.0 JAR refused ─────────────────────────────────
 t5 = os.path.join(STAGE, 't5'); os.makedirs(t5, exist_ok=True)
-shutil.copy(JAR_018, os.path.join(t5, 'okapi-sidecar.jar'))
+# U2.2: a local placeholder jar — the gate refuses on the version stamp
+# before the jar is opened, so no installed product JAR is needed.
+open(os.path.join(t5, 'okapi-sidecar.jar'), 'wb').close()
 open(os.path.join(t5, 'okapi-sidecar.version'), 'w').write('0.1.8')
 sc3 = OkapiSidecar(sidecar_dir=t5)
 check("T5 hint reads 0.1.8", sc3.installed_version_hint() == '0.1.8')
-pids_before = subprocess.run(['tasklist', '/FI', 'IMAGENAME eq java.exe'],
-                             capture_output=True, text=True).stdout.count('java.exe')
+pids_before = run_text(['tasklist', '/FI', 'IMAGENAME eq java.exe']).count('java.exe')
 ok = sc3.start()
 check("T5 start refused", ok is False)
 check("T5 version_too_old set", sc3.version_too_old is True)
 check("T5 no java spawned", sc3._process is None)
 time.sleep(0.5)
-pids_after = subprocess.run(['tasklist', '/FI', 'IMAGENAME eq java.exe'],
-                            capture_output=True, text=True).stdout.count('java.exe')
+pids_after = run_text(['tasklist', '/FI', 'IMAGENAME eq java.exe']).count('java.exe')
 check("T5 java process count unchanged", pids_before == pids_after,
       f"{pids_before}->{pids_after}")
 
@@ -181,14 +222,12 @@ check("T8 failed download -> False", okd is False)
 check("T8 old JAR preserved",
       open(os.path.join(t8d, 'okapi-sidecar.jar'), 'rb').read() == b'OLDJAR')
 
-# ── T9 LIVE: real JAR 0.1.8 via fixed client start() refused ───────
+# ── T9 LIVE: pre-0.2.0 stamp via the fixed client start() refused ──
 sc9 = OkapiSidecar(sidecar_dir=t5)
-net_before = subprocess.run(['netstat', '-ano', '-p', 'TCP'],
-                            capture_output=True, text=True).stdout
+net_before = run_text(['netstat', '-ano', '-p', 'TCP'])
 ok = sc9.start()
-check("T9 live start refused (0.1.8 JAR)", ok is False and sc9.version_too_old)
-net_after = subprocess.run(['netstat', '-ano', '-p', 'TCP'],
-                           capture_output=True, text=True).stdout
+check("T9 live start refused (0.1.8 stamp)", ok is False and sc9.version_too_old)
+net_after = run_text(['netstat', '-ano', '-p', 'TCP'])
 check("T9 no listener spawned by us",
       sum('LISTENING' in l for l in net_after.splitlines()) <=
       sum('LISTENING' in l for l in net_before.splitlines()))
@@ -226,18 +265,18 @@ r = real_requests.get(f"http://127.0.0.1:{sc10.port}/filters", timeout=2)
 check("T10 no token rejected", r.status_code == 401)
 srv.shutdown()
 
-# real JVM stopped by PID via stop():
-proc = subprocess.Popen([JAVA, '-jar', JAR_018,
-                         f'--port={OkapiSidecar()._free_port()}'],
+# real JVM stopped by PID via stop() — self-built sleeper JAR (U2.2)
+sleeper_jar = build_sleeper_jar(os.path.join(STAGE, 't10-jvm'))
+proc = subprocess.Popen([JAVA, '-jar', sleeper_jar],
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(0.5)
 sc11 = OkapiSidecar(sidecar_dir=tmp)
 sc11._process = proc
 sc11._started_by_us = True
 pid = proc.pid
 sc11.stop()
 time.sleep(1)
-alive = subprocess.run(['tasklist', '/FI', f'PID eq {pid}'],
-                       capture_output=True, text=True).stdout
+alive = run_text(['tasklist', '/FI', f'PID eq {pid}'])
 check("T10 stop by PID kills the JVM", str(pid) not in alive, f"pid {pid}")
 check("T10 stop clears state", sc11._process is None and sc11._started_by_us is False)
 
