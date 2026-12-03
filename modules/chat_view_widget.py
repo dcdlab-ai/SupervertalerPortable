@@ -15,7 +15,7 @@ from PyQt6.QtGui import QFont, QCursor, QAction, QImage
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetItem,
     QPlainTextEdit, QPushButton, QLabel, QFrame, QMenu, QApplication,
-    QAbstractItemView, QSizePolicy, QToolTip,
+    QAbstractItemView, QListView, QSizePolicy, QToolTip,
 )
 
 from modules.chat_backend import ChatBackend
@@ -53,6 +53,8 @@ class ChatViewWidget(QWidget):
         self._thinking_dots: int = 0
         self._pending_images: list = []  # List of (label, base64_str) tuples
         self._drag_start = None  # tracks a drag attempt for the copy hint
+        # BATCH U2.3: debounced re-layout of message heights on panel resize.
+        self._relayout_timer: QTimer = None
 
         self._init_ui()
         self._connect_backend()
@@ -91,6 +93,13 @@ class ChatViewWidget(QWidget):
         self._chat_display.setVerticalScrollMode(
             QAbstractItemView.ScrollMode.ScrollPerPixel
         )
+        # BATCH U2.3: bubble heights depend on the viewport width (the delegate
+        # wraps the message text). «Fixed» resize mode kept the geometry that
+        # was calculated for the old width, so narrowing the panel made the
+        # bubbles overlap. Adjust mode re-lays out on resize; resizeEvent()
+        # additionally re-computes each item's height (see
+        # _relayout_message_heights) once the scrollbar state has settled.
+        self._chat_display.setResizeMode(QListView.ResizeMode.Adjust)
         self._chat_display.setSpacing(0)
         self._chat_display.setContextMenuPolicy(
             Qt.ContextMenuPolicy.CustomContextMenu
@@ -532,11 +541,65 @@ class ChatViewWidget(QWidget):
         delegate = self._chat_display.itemDelegate()
         from PyQt6.QtWidgets import QStyleOptionViewItem
         option = QStyleOptionViewItem()
-        option.rect = self._chat_display.rect()
+        # BATCH U2.3: the delegate wraps text to option.rect.width(). Using the
+        # viewport rect (not the widget rect) accounts for the vertical
+        # scrollbar, whose ~18 px previously made new messages too short and
+        # they overlapped the previous bubble.
+        option.rect = self._chat_display.viewport().rect()
         size = delegate.sizeHint(option, self._chat_display.indexFromItem(item))
         item.setSizeHint(size)
+        # The scrollbar may appear after this item; recompute all heights once
+        # the viewport width is final.
+        self._schedule_chat_relayout(0)
 
         return item
+
+    # ------------------------------------------------------------------
+    # Width-dependent layout (BATCH U2.3)
+    # ------------------------------------------------------------------
+    def _schedule_chat_relayout(self, delay_ms: int = 80):
+        """Coalesce height re-computation (resize storms, scrollbar toggles)."""
+        if self._chat_display is None:
+            return
+        if self._relayout_timer is None:
+            self._relayout_timer = QTimer(self)
+            self._relayout_timer.setSingleShot(True)
+            self._relayout_timer.timeout.connect(self._relayout_message_heights)
+        self._relayout_timer.start(max(0, int(delay_ms)))
+
+    def _relayout_message_heights(self):
+        """Recompute every item's height for the current viewport width.
+
+        Heights are a pure function of the viewport width (delegate.sizeHint
+        wraps the text to it), so a panel resize leaves every item wrong until
+        they are recalculated. The scroll position is preserved unless the view
+        was already at the bottom.
+        """
+        view = self._chat_display
+        if view is None or view.count() == 0:
+            return
+        scrollbar = view.verticalScrollBar()
+        at_bottom = scrollbar.value() >= scrollbar.maximum() - 2
+        old_value = scrollbar.value()
+
+        from PyQt6.QtWidgets import QStyleOptionViewItem
+        delegate = view.itemDelegate()
+        option = QStyleOptionViewItem()
+        option.rect = view.viewport().rect()
+        for i in range(view.count()):
+            item = view.item(i)
+            item.setSizeHint(delegate.sizeHint(option, view.indexFromItem(item)))
+        view.doItemsLayout()
+
+        if at_bottom:
+            view.scrollToBottom()
+        else:
+            scrollbar.setValue(min(old_value, scrollbar.maximum()))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        # Panel width changed: bubble heights must follow (debounced).
+        self._schedule_chat_relayout(80)
 
     def _refresh_model_label(self):
         self._model_btn.setText(self._backend.get_model_display_name())

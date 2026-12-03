@@ -23496,22 +23496,12 @@ class SupervertalerQt(QMainWindow):
                 if hasattr(panel, 'match_limits'):
                     panel.match_limits['LLM'] = llm_spin.value()
 
-        # Update LLM indicator in status bar
-        self._update_llm_indicator()
-
-        # BATCH U2.2: the chat label and its «[ChatBackend] LLM client: …» log
-        # line must follow the profile just saved. ChatBackend re-resolves the
-        # client from disk and emits llm_client_changed, which refreshes every
-        # ChatViewWidget label.
-        try:
-            _pm = getattr(self, 'prompt_manager_qt', None)
-            if _pm is not None and hasattr(_pm, 'refresh_llm_client'):
-                _pm.refresh_llm_client()
-        except Exception:
-            pass
-
-        # Save API keys from inline fields
+        # Save API keys from inline fields (before the chat refresh below, so
+        # the rebuilt client already sees the saved keys)
         self._save_api_keys_from_ui()
+
+        # BATCH U2.3: single notification point for the active LLM profile.
+        self._notify_llm_profile_changed()
 
         # Save proxy settings
         if hasattr(self, 'proxy_enabled_cb'):
@@ -23527,6 +23517,31 @@ class SupervertalerQt(QMainWindow):
         self.log(f"✓ AI settings saved: Provider={provider}, Model={self.current_model}")
         QMessageBox.information(self, "Settings Saved", "AI settings have been saved successfully.")
     
+    def _notify_llm_profile_changed(self):
+        """Single notification point for a changed active LLM profile.
+
+        BATCH U2.3. Every path that writes llm_settings and can change the
+        active profile (today: Settings → AI Settings → Save) calls this after
+        the write. It updates the status-bar indicator and asks the shared
+        ChatBackend to re-resolve its client from disk; ChatBackend then emits
+        ``llm_client_changed``, which every ChatViewWidget instance listens to
+        (the editor's right-panel Chat tab and AI → Chat), so both labels — and
+        the profile the next request really uses — stay in step. Keeping this
+        in one method is what prevents a future selector from updating the
+        settings without telling the chat.
+        """
+        try:
+            self._update_llm_indicator()
+        except Exception:
+            pass
+        pm = getattr(self, 'prompt_manager_qt', None)
+        backend = getattr(pm, 'chat_backend', None) if pm is not None else None
+        if backend is not None:
+            try:
+                backend.refresh_llm_client()
+            except Exception as exc:
+                self.log(f"⚠ Chat client refresh failed: {exc}")
+
     def _save_api_keys_from_ui(self):
         """Сохраняет API-ключи из встроенных полей ввода в единые настройки."""
         if not hasattr(self, '_api_key_inputs') or not self._api_key_inputs:
@@ -24083,6 +24098,12 @@ class SupervertalerQt(QMainWindow):
         if hasattr(self, 'theme_manager') and self.theme_manager is not None:
             self.theme_manager.font_scale = scale_percent
             self.theme_manager.apply_theme(QApplication.instance())
+            # BATCH U2.3: row hints grow with the font, so the editor panel's
+            # minimum width must be recomputed for the new scale.
+            try:
+                self._apply_editor_min_widths()
+            except Exception:
+                pass
 
         # Update status bar and main tabs fonts
         self._update_status_bar_fonts(scale_percent)
@@ -25044,8 +25065,16 @@ class SupervertalerQt(QMainWindow):
         self.grid_container = grid_container
         self.left_vertical_splitter = left_vertical_splitter
         
-        # Allow left panel to shrink smaller so right panel can expand
-        left_container.setMinimumWidth(400)  # Allow grid to shrink to 400px minimum
+        # BATCH U2.3: the left panel's minimum width is derived from the real
+        # minimum widths of its three button rows (filter toolbar, pagination,
+        # bottom segment row) in _apply_editor_min_widths() below, called after
+        # the splitter is assembled. The old hardcoded 400 px was smaller than
+        # the rows' own minimumSizeHint (~987 px), so the layout squeezed the
+        # rows and the button labels were cut off.
+        self.editor_left_container = left_container
+        self._editor_filter_row = filter_panel
+        self._editor_pagination_row = pagination_panel
+        self._editor_bottom_row = toolbar
         
         # Add left side to main horizontal splitter
         main_horizontal_splitter.addWidget(left_container)
@@ -25173,8 +25202,10 @@ class SupervertalerQt(QMainWindow):
                 QTimer.singleShot(0, self._refresh_preview_on_show)
         right_tabs.currentChanged.connect(_on_right_tab_changed)
 
-        # Allow right panel to expand larger for better splitter flexibility
-        right_tabs.setMinimumWidth(250)  # Prevent complete collapse
+        # BATCH U2.3: the right panel keeps a usable minimum (the Chat tab's
+        # own minimum is ~314 px); _apply_editor_min_widths() reconciles this
+        # with right_tabs.minimumSizeHint() and the left panel's minimum.
+        right_tabs.setMinimumWidth(320)  # Prevent complete collapse
         right_tabs.setMaximumWidth(16777215)  # Remove maximum width constraint (Qt max = 16777215)
         
         main_horizontal_splitter.addWidget(right_tabs)
@@ -25188,13 +25219,75 @@ class SupervertalerQt(QMainWindow):
         main_horizontal_splitter.setSizes([900, 400])
         main_horizontal_splitter.setHandleWidth(8)
         main_horizontal_splitter.setChildrenCollapsible(False)
-        
+        self.main_horizontal_splitter = main_horizontal_splitter
+
+        self._apply_editor_min_widths()
+
         layout.addWidget(main_horizontal_splitter)
         
         self.update_warning_banner()
 
         return widget
     
+    # BATCH U2.3: dynamic editor-panel minimum widths.
+    def _apply_editor_min_widths(self):
+        """Keep the editor's button rows readable at any window width.
+
+        The left panel used to be allowed to shrink to a hardcoded 400 px, well
+        below the 987 px its own rows need, and Qt then squeezed every button /
+        label below its minimumSizeHint (labels were cut off: „Filter“,
+        „Quick Filters“, „Confirm & Next“, …). The minimum is now the maximum
+        of the three rows' real minimum widths — computed from their layouts,
+        never a magic number — and the main window's minimum is the splitter's
+        resulting minimum, so a too-narrow window is simply refused instead of
+        silently truncating the UI. Both panes stay non-collapsible.
+
+        Re-run after a runtime UI-scale change (the row hints grow with the
+        font), and kept as an attribute for the u23 tests.
+        """
+        rows = [
+            getattr(self, '_editor_filter_row', None),
+            getattr(self, '_editor_pagination_row', None),
+            getattr(self, '_editor_bottom_row', None),
+        ]
+        need = 0
+        for row in rows:
+            if row is None:
+                continue
+            lay = row.layout()
+            if lay is not None:
+                lay.activate()
+                need = max(need, lay.minimumSize().width())
+            need = max(need, row.minimumSizeHint().width())
+        self._editor_rows_min_width = need
+
+        left = getattr(self, 'editor_left_container', None)
+        if left is not None:
+            left.setMinimumWidth(need)
+
+        right_min = 320
+        if hasattr(self, 'right_tabs') and self.right_tabs is not None:
+            right_min = max(right_min, self.right_tabs.minimumSizeHint().width())
+            self.right_tabs.setMinimumWidth(right_min)
+        self._editor_right_min_width = right_min
+
+        splitter = getattr(self, 'main_horizontal_splitter', None)
+        if splitter is not None:
+            # Sum of both minimums + handle: the main window may not be resized
+            # below the width at which the panes stop clipping. The window's
+            # top-level tab bar can be narrower than this and elides, so it is
+            # deliberately NOT part of the minimum (that would force ~1568 px).
+            min_w = splitter.minimumSizeHint().width()
+            # Chrome between the window edge and the splitter (central-widget
+            # margins, usually ~12 px). Only measurable once the window is
+            # really laid out; the 80 px cap rejects a half-built layout where
+            # the splitter has not reached its final width yet.
+            if self.isVisible():
+                chrome = self.width() - splitter.width()
+                if 0 < chrome < 80:
+                    min_w += chrome
+            self.setMinimumWidth(min_w)
+
     # Pagination methods
     # Делегаты: modules/grid/pagination.py (Batch #6 Stage 3). Константы
     # PAGE_AUTO_ALL_THRESHOLD / PAGE_FALLBACK_SIZE и их документирующий
@@ -26626,6 +26719,23 @@ class SupervertalerQt(QMainWindow):
             return
 
         # Some other tab – not a quick-lookup surface, do nothing.
+
+    def showEvent(self, event):
+        """First show: settle the editor's minimum widths with real chrome.
+
+        BATCH U2.3. At construction time the window has no real geometry yet,
+        so _apply_editor_min_widths() cannot see the 12 px of tab-bar/margins
+        that sit between the window edge and the splitter. Recomputing once on
+        the first show makes the window minimum cover them, so the splitter can
+        never hand the editor rows less than their own minimum.
+        """
+        super().showEvent(event)
+        if not getattr(self, '_editor_min_widths_shown', False):
+            self._editor_min_widths_shown = True
+            try:
+                self._apply_editor_min_widths()
+            except Exception:
+                pass
 
     def keyPressEvent(self, event):
         """Резервный путь скрытия по Esc для quick-lookup (v1.10.345).
@@ -56183,37 +56293,17 @@ def main():
         }
     """)
 
-    # Suppress dotted focus rectangles app-wide. Native styles (notably the
-    # Windows Vista style) draw PE_FrameFocusRect at the QStyle level, which
-    # bypasses CSS – `outline: none` does nothing against it. A QProxyStyle
-    # that intercepts that single primitive removes the rectangle from every
-    # tab, button, list item, and tree item without touching individual
-    # widgets.
-    from PyQt6.QtWidgets import QProxyStyle, QStyle
-
-    class _NoFocusRectStyle(QProxyStyle):
-        def drawPrimitive(self, element, option, painter, widget=None):
-            if element == QStyle.PrimitiveElement.PE_FrameFocusRect:
-                return
-            super().drawPrimitive(element, option, painter, widget)
-
-        def styleHint(self, hint, option=None, widget=None, returnData=None):
-            # Force left-alignment on every QTabBar in the app.
-            # QMacStyle returns AlignCenter for SH_TabBar_Alignment, and
-            # even on Fusion we can't rely on the app stylesheet rule
-            # (`QTabWidget::tab-bar { alignment: left }`) because
-            # theme_manager.apply_theme() replaces the app stylesheet
-            # wholesale, and individual QTabWidgets routinely set their
-            # own per-widget stylesheet which shadows the app rule for
-            # that widget. Style hints are queried by the widget at paint
-            # time and are not affected by stylesheets, so this override
-            # is the only path that reliably reaches every QTabBar
-            # regardless of theme / per-widget overrides.
-            if hint == QStyle.StyleHint.SH_TabBar_Alignment:
-                return int(Qt.AlignmentFlag.AlignLeft)
-            return super().styleHint(hint, option, widget, returnData)
-
-    app.setStyle(_NoFocusRectStyle(app.style()))
+    # Suppress dotted focus rectangles app-wide and draw checkbox/radio
+    # indicator marks (BATCH U2.3). Native styles (notably the Windows Vista
+    # style) draw PE_FrameFocusRect at the QStyle level, which bypasses CSS –
+    # `outline: none` does nothing against it. A QProxyStyle that intercepts
+    # that single primitive removes the rectangle from every tab, button, list
+    # item, and tree item without touching individual widgets. The same proxy
+    # paints PE_IndicatorCheckBox / PE_IndicatorRadioButton from the active
+    # Theme (modules/app_style.py) and forces left-aligned tab bars
+    # (SH_TabBar_Alignment) regardless of theme / per-widget stylesheets.
+    from modules.app_style import ensure_app_style
+    ensure_app_style(app)
 
     # Set Windows AppUserModelID for taskbar icon grouping (Windows 7+)
     if sys.platform == 'win32':

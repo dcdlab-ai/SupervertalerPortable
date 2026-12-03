@@ -298,6 +298,18 @@ class ThemeManager:
         """
         theme = self.current_theme
 
+        # BATCH U2.3: checkbox/radio indicators are painted by the
+        # application-wide AppStyle proxy (modules/app_style.py) because a
+        # stylesheet cannot draw a mark without an image file, and styling
+        # ::indicator suppresses Qt's native glyph. Install the proxy once and
+        # hand it the colours of the theme being applied.
+        try:
+            from modules.app_style import ensure_app_style, set_app_style_theme
+            ensure_app_style(app)
+            set_app_style_theme(theme)
+        except Exception as style_err:
+            print(f"[theme] AppStyle indicator setup failed: {style_err}")
+
         # Calculate scaled font sizes based on font_scale (default 100%)
         base_font_size = int(10 * self.font_scale / 100)  # Base: 10pt at 100%
         small_font_size = max(7, int(9 * self.font_scale / 100))  # Small text (status bar)
@@ -471,18 +483,15 @@ class ThemeManager:
                 background-color: {theme.button_hover};
             }}
             
-            /* Checkboxes and Radio buttons */
+            /* Checkboxes and Radio buttons.
+               BATCH U2.3: the indicator itself is NOT styled here. Styling a
+               ::indicator sub-control makes QStyleSheetStyle draw the box and
+               drop the native checkmark glyph, which is why plain checkboxes
+               showed only a filled/empty square. modules/app_style.AppStyle
+               now paints the indicator, the ✓ / radio dot / partially-checked
+               dash and the disabled state from the active Theme. */
             QCheckBox, QRadioButton {{
                 color: {theme.text};
-            }}
-            
-            QCheckBox::indicator, QRadioButton::indicator {{
-                border: 1px solid {theme.border};
-                background-color: {theme.base};
-            }}
-            
-            QCheckBox::indicator:checked {{
-                background-color: {theme.highlight};
             }}
             
             /* Menu bar */
