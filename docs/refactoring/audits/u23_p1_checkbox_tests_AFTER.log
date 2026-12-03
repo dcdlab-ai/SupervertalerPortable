@@ -1,0 +1,37 @@
+Error saving themes: [Errno 2] No such file or directory: 'E:\\Dev\\Work_temp\\SupervertalerPortable\\u23\\tests\\p1\\workbench\\settings\\themes.json'
+Error saving themes: [Errno 2] No such file or directory: 'E:\\Dev\\Work_temp\\SupervertalerPortable\\u23\\tests\\p1\\workbench\\settings\\themes.json'
+Error saving themes: [Errno 2] No such file or directory: 'E:\\Dev\\Work_temp\\SupervertalerPortable\\u23\\tests\\p1\\workbench\\settings\\themes.json'
+Error saving themes: [Errno 2] No such file or directory: 'E:\\Dev\\Work_temp\\SupervertalerPortable\\u23\\tests\\p1\\workbench\\settings\\themes.json'
+{
+ "Light (Default):cb_checked:mark_present": true,
+ "Light (Default):cb_checked:contrast>=3": true,
+ "Light (Default):cb_partial:mark_present": true,
+ "Light (Default):cb_partial:contrast>=3": true,
+ "Light (Default):cb_disabled:mark_present": true,
+ "Light (Default):cb_disabled:contrast>=3": true,
+ "Light (Default):rb_checked:mark_present": true,
+ "Light (Default):rb_checked:contrast>=3": true,
+ "Light (Default):cb_unchecked:no_mark": true,
+ "Light (Default):rb_unchecked:no_mark": true,
+ "Dark:cb_checked:mark_present": true,
+ "Dark:cb_checked:contrast>=3": true,
+ "Dark:cb_partial:mark_present": true,
+ "Dark:cb_partial:contrast>=3": true,
+ "Dark:cb_disabled:mark_present": true,
+ "Dark:cb_disabled:contrast>=3": true,
+ "Dark:rb_checked:mark_present": true,
+ "Dark:rb_checked:contrast>=3": true,
+ "Dark:cb_unchecked:no_mark": true,
+ "Dark:rb_unchecked:no_mark": true,
+ "CM_checkmark:unchanged": true,
+ "CM_teal:unchanged": true,
+ "CM_blue:unchanged": true,
+ "CM_orange:unchanged": true,
+ "CM_pink:unchanged": true,
+ "CM_radio:unchanged": true,
+ "CM_customradio:unchanged": true,
+ "click_marks checked": true,
+ "click_marks unchecked": true,
+ "no QSS indicator rules": true
+}
+ALL CHECKS PASSED

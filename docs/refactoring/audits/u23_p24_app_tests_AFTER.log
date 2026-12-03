@@ -1,0 +1,154 @@
+[USER MODE] Using 'user_data/' folder
+[test] booting app (1-2 min)...
+[Data Paths] User data: E:\Dev\Work_temp\SupervertalerPortable\u23\tests\p24\iso\Supervertaler
+[LangSettings] Loaded from settings.json: English → Dutch
+📊 Creating database tables...
+✓ Added external_source_path column to translation_memories
+✓ Added external_last_sync_id column to translation_memories
+✓ Added external_last_sync_date column to translation_memories
+✓ Added external_last_mtime column to translation_memories
+✓ Added bridged_to_trados column to translation_memories
+✓ Added superlookup_enabled column to translation_memories (default: included)
+✓ Added url column to termbase_terms
+✓ Added source_abbreviation column to termbase_terms
+✓ Added target_abbreviation column to termbase_terms
+✅ Database tables created and committed successfully
+🔍 Checking database schema for migrations...
+🔍 Found termbase_terms columns: ['case_sensitive', 'client', 'context', 'created_date', 'definition', 'domain', 'forbidden', 'forbidden_terms', 'id', 'is_nontranslatable', 'modified_date', 'note', 'notes', 'part_of_speech', 'priority', 'project', 'project_id', 'source_abbreviation', 'source_lang', 'source_term', 'synonyms', 'target_abbreviation', 'target_lang', 'target_term', 'term_uuid', 'termbase_id', 'tm_source_id', 'url', 'usage_count']
+⚠️ Migration needed - clipboard_history table missing
+⚠️ Migration needed - termbase_synonyms table missing
+⚠️ Migration needed - termbases.ai_inject column missing
+⚠️ Migration needed - translation_units.target_hash index missing
+
+============================================================
+DATABASE MIGRATIONS
+============================================================
+✅ Database schema is up to date
+📊 Creating termbase_synonyms table...
+✅ termbase_synonyms table created successfully
+✅ Synonym table schema is up to date
+📊 Adding 'ai_inject' column to termbases...
+  ✓ Column 'ai_inject' added successfully
+📊 Creating clipboard_history table...
+✅ clipboard_history table created successfully
+✅ translation_units.target_hash ready — reverse exact matches are now indexed
+============================================================
+[LOG] [OK] Database connected: supervertaler.db
+📊 Creating database tables...
+✅ Database tables created and committed successfully
+🔍 Checking database schema for migrations...
+🔍 Found termbase_terms columns: ['case_sensitive', 'client', 'context', 'created_date', 'definition', 'domain', 'forbidden', 'forbidden_terms', 'id', 'is_nontranslatable', 'modified_date', 'note', 'notes', 'part_of_speech', 'priority', 'project', 'project_id', 'source_abbreviation', 'source_lang', 'source_term', 'synonyms', 'target_abbreviation', 'target_lang', 'target_term', 'term_uuid', 'termbase_id', 'tm_source_id', 'url', 'usage_count']
+✅ Database schema is current - checking UUIDs...
+[LOG] [OK] Database connected: supervertaler.db
+[LOG] 🔌 Table signals connected: currentCellChanged, itemClicked, cellDoubleClicked, itemSelectionChanged
+[LOG] TM Browser: Loaded 0 entries
+[LOG] TM statistics refreshed
+[LOG] 📋 Refreshing termbase list (project_id: 0)
+[LOG]   Found 0 termbase(s) in database
+[LOG] ✓ Prompt library already migrated (or no old structure found)
+[LOG] ✓ Prompt library migration completed successfully
+[LOG]   ✓ Created default prompt: Default Translation Prompt
+[LOG]   ✓ Created default prompt: Default Proofreading Prompt
+[LOG]   ✓ Created default prompt: UK to US English Localization
+[LOG]   ✓ Created default prompt: Assess how I translated the current segment
+[LOG]   ✓ Created default prompt: Define
+[LOG]   ✓ Created default prompt: Explain selection (in general)
+[LOG] ✓ Loaded 6 prompts from unified library
+[LOG] [ChatBackend] LLM client: custom_openai/model-a
+[LOG] ✓ Attachment directories initialized: E:\Dev\Work_temp\SupervertalerPortable\u23\tests\p24\iso\Supervertaler\workbench\ai_assistant
+[Superlookup] SuperlookupTab.__init__ called
+[Superlookup] theme_manager: False
+[Superlookup] Successfully imported SuperlookupEngine
+[Global Hotkeys] Manager available: True
+[LOG] [Global Hotkeys] Manager available: True
+[Global Hotkeys] Registering: ctrl+alt+q
+[LOG] [Global Hotkeys] Registering: ctrl+alt+q
+[GlobalHotkeyManager] Registered ctrl+alt+q (WinAPI)
+[Global Hotkeys] Started: True
+[LOG] [Global Hotkeys] Started: True
+⌨ [Global Hotkeys] Registered via winapi: ctrl+alt+q
+[LOG] ⌨ [Global Hotkeys] Registered via winapi: ctrl+alt+q
+[LOG] ⌨ Global hotkeys registered (Ctrl+Alt+Q)
+[LOG] Welcome to Supervertaler Workbench v1.10.371
+[LOG] Supervertaler: The Ultimate Translation Workbench.
+[LOG] Auto backup enabled: every 5 minute(s)
+[LOG] ✓ UI chrome: compact
+[Superlookup] SuperlookupTab.__init__ called
+[Superlookup] theme_manager: True
+[Superlookup] Successfully imported SuperlookupEngine
+[LOG] ✓ Alternating row colors applied
+[CrossPlatformKeySender] AHK not found – will use PowerShell fallback
+[test] booted; min widths: 987
+[p2] W=1900 actual=1900 sizes=[987, 893] cut={'filter': 0, 'pagination': 0, 'bottom': 0}
+[p2] W=1400 actual=1400 sizes=[987, 393] cut={'filter': 0, 'pagination': 0, 'bottom': 0}
+[p2] W=1100 actual=1372 sizes=[987, 365] cut={'filter': 0, 'pagination': 0, 'bottom': 0}
+[p2] W=900 actual=1372 sizes=[987, 365] cut={'filter': 0, 'pagination': 0, 'bottom': 0}
+[LOG] ℹ️ Okapi sidecar not installed yet – will offer to download on first DOCX import
+[Superlookup] Direction restriction enabled
+[Superlookup] Languages + resource lists populated on first show
+[LOG] [ChatBackend] Sending to custom_openai/model-a
+[LOG] [ChatBackend] Response: 12 chars, 7 in / 5 out, cost unknown, 0.6s
+[LOG] [DEBUG] Original response length: 12 chars
+[LOG] [DEBUG] First 200 chars: reply from A
+[LOG] [DEBUG] After fence stripping length: 12 chars
+[LOG] [DEBUG] After fence stripping first 200 chars: reply from A
+[LOG] [DEBUG] Found 0 ACTION blocks
+[LOG] [ChatBackend] LLM client: custom_openai/model-b
+[LOG] ✓ AI settings saved: Provider=custom_openai, Model=model-b
+[LOG] [ChatBackend] Sending to custom_openai/model-b
+[LOG] [ChatBackend] Response: 12 chars, 7 in / 5 out, cost unknown, 0.0s
+[LOG] [DEBUG] Original response length: 12 chars
+[LOG] [DEBUG] First 200 chars: reply from B
+[LOG] [DEBUG] After fence stripping length: 12 chars
+[LOG] [DEBUG] After fence stripping first 200 chars: reply from B
+[LOG] [DEBUG] Found 0 ACTION blocks
+[LOG] [ChatBackend] Sending to custom_openai/model-b
+[LOG] [ChatBackend] Response: 12 chars, 7 in / 5 out, cost unknown, 0.0s
+[LOG] [DEBUG] Original response length: 12 chars
+[LOG] [DEBUG] First 200 chars: reply from B
+[LOG] [DEBUG] After fence stripping length: 12 chars
+[LOG] [DEBUG] After fence stripping first 200 chars: reply from B
+[LOG] [DEBUG] Found 0 ACTION blocks
+{
+ "left min is dynamic (max of rows)": true,
+ "right panel keeps >= 320": true,
+ "window min covers both panes": true,
+ "splitter not collapsible": true,
+ "W1900: window width honoured": true,
+ "W1900: left >= rows minimum": true,
+ "W1900: no cut widgets": true,
+ "W1400: window width honoured": true,
+ "W1400: left >= rows minimum": true,
+ "W1400: no cut widgets": true,
+ "W1100: clamped to window minimum": true,
+ "W1100: left >= rows minimum": true,
+ "W1100: no cut widgets": true,
+ "W900: clamped to window minimum": true,
+ "W900: left >= rows minimum": true,
+ "W900: no cut widgets": true,
+ "left pane cannot collapse": true,
+ "right pane cannot collapse": true,
+ "Dark 1900: no cut widgets": true,
+ "SuperLookup checkbox found": true,
+ "SuperLookup Light (Default): mark visible": true,
+ "SuperLookup Light (Default): contrast>=3": true,
+ "SuperLookup Dark: mark visible": true,
+ "SuperLookup Dark: contrast>=3": true,
+ "send1 uses endpoint A": true,
+ "send1 labels name A": true,
+ "save updates both labels while hidden": true,
+ "save updates status bar": true,
+ "save rebuilds chat client": true,
+ "back to Editor keeps B": true,
+ "send2 uses endpoint B": true,
+ "send2 labels/status B": true,
+ "send2 reply metadata model-b": true,
+ "send2 log names model-b": true,
+ "AI view label is B before send": true,
+ "send3 uses endpoint B": true,
+ "send3 labels/status B": true,
+ "send3 reply metadata model-b": true
+}
+ALL CHECKS PASSED
+QThreadStorage: entry 1 destroyed before end of thread 0x216d3943260
+QThreadStorage: entry 0 destroyed before end of thread 0x216d3943260

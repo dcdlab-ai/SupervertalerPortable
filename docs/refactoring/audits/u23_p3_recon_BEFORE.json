@@ -1,0 +1,419 @@
+{
+  "stages": [
+    {
+      "tag": "resize_300",
+      "view_w": 326,
+      "viewport_w": 297,
+      "count": 6,
+      "overlaps": [
+        {
+          "pair": [
+            0,
+            1
+          ],
+          "prev_bottom": -60,
+          "next_top": -289,
+          "by_px": 229
+        },
+        {
+          "pair": [
+            1,
+            2
+          ],
+          "prev_bottom": 127,
+          "next_top": -102,
+          "by_px": 229
+        },
+        {
+          "pair": [
+            2,
+            3
+          ],
+          "prev_bottom": 300,
+          "next_top": 71,
+          "by_px": 229
+        },
+        {
+          "pair": [
+            3,
+            4
+          ],
+          "prev_bottom": 487,
+          "next_top": 258,
+          "by_px": 229
+        },
+        {
+          "pair": [
+            4,
+            5
+          ],
+          "prev_bottom": 660,
+          "next_top": 431,
+          "by_px": 229
+        }
+      ],
+      "short": [
+        {
+          "i": 0,
+          "stored": 173,
+          "needed": 403
+        },
+        {
+          "i": 1,
+          "stored": 187,
+          "needed": 417
+        },
+        {
+          "i": 2,
+          "stored": 173,
+          "needed": 403
+        },
+        {
+          "i": 3,
+          "stored": 187,
+          "needed": 417
+        },
+        {
+          "i": 4,
+          "stored": 173,
+          "needed": 403
+        },
+        {
+          "i": 5,
+          "stored": 187,
+          "needed": 417
+        }
+      ],
+      "rects": [
+        [
+          -462,
+          -60,
+          297
+        ],
+        [
+          -289,
+          127,
+          297
+        ],
+        [
+          -102,
+          300,
+          297
+        ],
+        [
+          71,
+          487,
+          297
+        ],
+        [
+          258,
+          660,
+          297
+        ],
+        [
+          431,
+          847,
+          297
+        ]
+      ]
+    },
+    {
+      "tag": "resize_500",
+      "view_w": 500,
+      "viewport_w": 471,
+      "count": 6,
+      "overlaps": [
+        {
+          "pair": [
+            0,
+            1
+          ],
+          "prev_bottom": -214,
+          "next_top": -289,
+          "by_px": 75
+        },
+        {
+          "pair": [
+            1,
+            2
+          ],
+          "prev_bottom": -27,
+          "next_top": -102,
+          "by_px": 75
+        },
+        {
+          "pair": [
+            2,
+            3
+          ],
+          "prev_bottom": 146,
+          "next_top": 71,
+          "by_px": 75
+        },
+        {
+          "pair": [
+            3,
+            4
+          ],
+          "prev_bottom": 333,
+          "next_top": 258,
+          "by_px": 75
+        },
+        {
+          "pair": [
+            4,
+            5
+          ],
+          "prev_bottom": 506,
+          "next_top": 431,
+          "by_px": 75
+        }
+      ],
+      "short": [
+        {
+          "i": 0,
+          "stored": 173,
+          "needed": 249
+        },
+        {
+          "i": 1,
+          "stored": 187,
+          "needed": 263
+        },
+        {
+          "i": 2,
+          "stored": 173,
+          "needed": 249
+        },
+        {
+          "i": 3,
+          "stored": 187,
+          "needed": 263
+        },
+        {
+          "i": 4,
+          "stored": 173,
+          "needed": 249
+        },
+        {
+          "i": 5,
+          "stored": 187,
+          "needed": 263
+        }
+      ],
+      "rects": [
+        [
+          -462,
+          -214,
+          471
+        ],
+        [
+          -289,
+          -27,
+          471
+        ],
+        [
+          -102,
+          146,
+          471
+        ],
+        [
+          71,
+          333,
+          471
+        ],
+        [
+          258,
+          506,
+          471
+        ],
+        [
+          431,
+          693,
+          471
+        ]
+      ]
+    },
+    {
+      "tag": "resize_900",
+      "view_w": 900,
+      "viewport_w": 871,
+      "count": 6,
+      "overlaps": [],
+      "short": [],
+      "rects": [
+        [
+          -462,
+          -290,
+          871
+        ],
+        [
+          -289,
+          -103,
+          871
+        ],
+        [
+          -102,
+          70,
+          871
+        ],
+        [
+          71,
+          257,
+          871
+        ],
+        [
+          258,
+          430,
+          871
+        ],
+        [
+          431,
+          617,
+          871
+        ]
+      ]
+    }
+  ],
+  "add_at_900": {
+    "tag": "add_at_900",
+    "view_w": 900,
+    "viewport_w": 871,
+    "count": 6,
+    "overlaps": [],
+    "short": [],
+    "rects": [
+      [
+        -462,
+        -290,
+        871
+      ],
+      [
+        -289,
+        -103,
+        871
+      ],
+      [
+        -102,
+        70,
+        871
+      ],
+      [
+        71,
+        257,
+        871
+      ],
+      [
+        258,
+        430,
+        871
+      ],
+      [
+        431,
+        617,
+        871
+      ]
+    ]
+  },
+  "new_at_300": {
+    "tag": "new_at_300",
+    "view_w": 326,
+    "viewport_w": 297,
+    "count": 8,
+    "overlaps": [],
+    "short": [
+      {
+        "i": 0,
+        "stored": 173,
+        "needed": 403
+      },
+      {
+        "i": 1,
+        "stored": 187,
+        "needed": 417
+      },
+      {
+        "i": 2,
+        "stored": 173,
+        "needed": 403
+      },
+      {
+        "i": 3,
+        "stored": 187,
+        "needed": 417
+      },
+      {
+        "i": 4,
+        "stored": 173,
+        "needed": 403
+      },
+      {
+        "i": 5,
+        "stored": 187,
+        "needed": 417
+      },
+      {
+        "i": 6,
+        "stored": 379,
+        "needed": 417
+      },
+      {
+        "i": 7,
+        "stored": 365,
+        "needed": 403
+      }
+    ],
+    "rects": [
+      [
+        -2662,
+        -2260,
+        297
+      ],
+      [
+        -2259,
+        -1843,
+        297
+      ],
+      [
+        -1842,
+        -1440,
+        297
+      ],
+      [
+        -1439,
+        -1023,
+        297
+      ],
+      [
+        -1022,
+        -620,
+        297
+      ],
+      [
+        -619,
+        -203,
+        297
+      ],
+      [
+        -202,
+        214,
+        297
+      ],
+      [
+        215,
+        617,
+        297
+      ]
+    ]
+  },
+  "height_contract": {
+    "label+timestamp+meta": 44,
+    "assistant_item_height": 297
+  },
+  "checks": {
+    "wide_add_no_overlap": true,
+    "narrow_no_overlap": false,
+    "new_narrow_no_overlap": true,
+    "no_short_items_narrow": false
+  }
+}

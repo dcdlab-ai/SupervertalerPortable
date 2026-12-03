@@ -1,0 +1,196 @@
+{
+  "checks": {
+    "Light (Default):cb_checked:mark_present": true,
+    "Light (Default):cb_checked:contrast>=3": true,
+    "Light (Default):cb_partial:mark_present": true,
+    "Light (Default):cb_partial:contrast>=3": true,
+    "Light (Default):cb_disabled:mark_present": true,
+    "Light (Default):cb_disabled:contrast>=3": true,
+    "Light (Default):rb_checked:mark_present": true,
+    "Light (Default):rb_checked:contrast>=3": true,
+    "Light (Default):cb_unchecked:no_mark": true,
+    "Light (Default):rb_unchecked:no_mark": true,
+    "Dark:cb_checked:mark_present": true,
+    "Dark:cb_checked:contrast>=3": true,
+    "Dark:cb_partial:mark_present": true,
+    "Dark:cb_partial:contrast>=3": true,
+    "Dark:cb_disabled:mark_present": true,
+    "Dark:cb_disabled:contrast>=3": true,
+    "Dark:rb_checked:mark_present": true,
+    "Dark:rb_checked:contrast>=3": true,
+    "Dark:cb_unchecked:no_mark": true,
+    "Dark:rb_unchecked:no_mark": true,
+    "CM_checkmark:unchanged": true,
+    "CM_teal:unchanged": true,
+    "CM_blue:unchanged": true,
+    "CM_orange:unchanged": true,
+    "CM_pink:unchanged": true,
+    "CM_radio:unchanged": true,
+    "CM_customradio:unchanged": true,
+    "click_marks checked": true,
+    "click_marks unchecked": true,
+    "no QSS indicator rules": true
+  },
+  "measurements": {
+    "Light (Default)": {
+      "cb_unchecked": {
+        "fill": "#ffffff",
+        "ink_pixels": 0,
+        "ink": null,
+        "sha": "014575a86bb6"
+      },
+      "cb_checked": {
+        "fill": "#e3f2fd",
+        "ink_pixels": 22,
+        "ink": "#1a1a1a",
+        "sha": "5e1a29513f76"
+      },
+      "cb_partial": {
+        "fill": "#e3f2fd",
+        "ink_pixels": 21,
+        "ink": "#7f868c",
+        "sha": "7981e4640ee9"
+      },
+      "cb_disabled": {
+        "fill": "#edf4f9",
+        "ink_pixels": 22,
+        "ink": "#6b6b6b",
+        "sha": "fe09ce03724c"
+      },
+      "rb_unchecked": {
+        "fill": "#ffffff",
+        "ink_pixels": 0,
+        "ink": null,
+        "sha": "6f052a7d27da"
+      },
+      "rb_checked": {
+        "fill": "#1a1a1a",
+        "ink_pixels": 28,
+        "ink": "#deecf7",
+        "sha": "774fa1787686"
+      },
+      "CM_checkmark": {
+        "fill": "#4caf50",
+        "ink_pixels": 48,
+        "ink": "#ffffff",
+        "sha": "f3bdbc0d7b51"
+      },
+      "CM_teal": {
+        "fill": "#009688",
+        "ink_pixels": 48,
+        "ink": "#ffffff",
+        "sha": "ba34c486017e"
+      },
+      "CM_blue": {
+        "fill": "#4d94ff",
+        "ink_pixels": 43,
+        "ink": "#ffffff",
+        "sha": "69da292b91f2"
+      },
+      "CM_orange": {
+        "fill": "#ff9800",
+        "ink_pixels": 46,
+        "ink": "#ffffff",
+        "sha": "c4a411e35bdd"
+      },
+      "CM_pink": {
+        "fill": "#ffb6c1",
+        "ink_pixels": 33,
+        "ink": "#ffffff",
+        "sha": "3d88cc796387"
+      },
+      "CM_radio": {
+        "fill": "#4caf50",
+        "ink_pixels": 88,
+        "ink": "#ffffff",
+        "sha": "dfbc1793aaf9"
+      },
+      "CM_customradio": {
+        "fill": "#ffffff",
+        "ink_pixels": 108,
+        "ink": "#4caf50",
+        "sha": "a8e018c846a8"
+      }
+    },
+    "Dark": {
+      "cb_unchecked": {
+        "fill": "#1e1e1e",
+        "ink_pixels": 0,
+        "ink": null,
+        "sha": "a6cb22d7eec7"
+      },
+      "cb_checked": {
+        "fill": "#0d47a1",
+        "ink_pixels": 22,
+        "ink": "#ffffff",
+        "sha": "6335ce7cd66a"
+      },
+      "cb_partial": {
+        "fill": "#0d47a1",
+        "ink_pixels": 21,
+        "ink": "#86a3d0",
+        "sha": "6edd8ddb23c7"
+      },
+      "cb_disabled": {
+        "fill": "#1e3860",
+        "ink_pixels": 22,
+        "ink": "#cfcfcf",
+        "sha": "36b24409acb9"
+      },
+      "rb_unchecked": {
+        "fill": "#1e1e1e",
+        "ink_pixels": 0,
+        "ink": null,
+        "sha": "996fded13de6"
+      },
+      "rb_checked": {
+        "fill": "#ffffff",
+        "ink_pixels": 28,
+        "ink": "#144ca4",
+        "sha": "8fdae83320e9"
+      },
+      "CM_checkmark": {
+        "fill": "#4caf50",
+        "ink_pixels": 48,
+        "ink": "#ffffff",
+        "sha": "ec31fab6b112"
+      },
+      "CM_teal": {
+        "fill": "#009688",
+        "ink_pixels": 48,
+        "ink": "#ffffff",
+        "sha": "1d94bda7ac6f"
+      },
+      "CM_blue": {
+        "fill": "#4d94ff",
+        "ink_pixels": 43,
+        "ink": "#ffffff",
+        "sha": "2a6eb4021a46"
+      },
+      "CM_orange": {
+        "fill": "#ff9800",
+        "ink_pixels": 46,
+        "ink": "#ffffff",
+        "sha": "8662198e9351"
+      },
+      "CM_pink": {
+        "fill": "#ffb6c1",
+        "ink_pixels": 33,
+        "ink": "#ffffff",
+        "sha": "1ad869dcb36d"
+      },
+      "CM_radio": {
+        "fill": "#4caf50",
+        "ink_pixels": 88,
+        "ink": "#ffffff",
+        "sha": "6f8f89d75ed8"
+      },
+      "CM_customradio": {
+        "fill": "#ffffff",
+        "ink_pixels": 108,
+        "ink": "#4caf50",
+        "sha": "e5ee983a6d13"
+      }
+    }
+  }
+}

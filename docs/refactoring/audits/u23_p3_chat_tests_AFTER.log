@@ -1,0 +1,6 @@
+[p3] new=300 viewport=297 overlaps=0 short=0
+[p3] new=500 viewport=471 overlaps=0 short=0
+[p3] new=900 viewport=871 overlaps=0 short=0
+[p3] new_at_300 overlaps=0 short=0
+CHECKS: {"wide_add_no_overlap": true, "narrow_no_overlap": true, "new_narrow_no_overlap": true, "no_short_items_narrow": true}
+VERDICT: PASS

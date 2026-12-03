@@ -1,0 +1,211 @@
+{
+  "checks": {
+    "left min is dynamic (max of rows)": true,
+    "right panel keeps >= 320": true,
+    "window min covers both panes": true,
+    "splitter not collapsible": true,
+    "W1900: window width honoured": true,
+    "W1900: left >= rows minimum": true,
+    "W1900: no cut widgets": true,
+    "W1400: window width honoured": true,
+    "W1400: left >= rows minimum": true,
+    "W1400: no cut widgets": true,
+    "W1100: clamped to window minimum": true,
+    "W1100: left >= rows minimum": true,
+    "W1100: no cut widgets": true,
+    "W900: clamped to window minimum": true,
+    "W900: left >= rows minimum": true,
+    "W900: no cut widgets": true,
+    "left pane cannot collapse": true,
+    "right pane cannot collapse": true,
+    "Dark 1900: no cut widgets": true,
+    "SuperLookup checkbox found": true,
+    "SuperLookup Light (Default): mark visible": true,
+    "SuperLookup Light (Default): contrast>=3": true,
+    "SuperLookup Dark: mark visible": true,
+    "SuperLookup Dark: contrast>=3": true,
+    "send1 uses endpoint A": true,
+    "send1 labels name A": true,
+    "save updates both labels while hidden": true,
+    "save updates status bar": true,
+    "save rebuilds chat client": true,
+    "back to Editor keeps B": true,
+    "send2 uses endpoint B": true,
+    "send2 labels/status B": true,
+    "send2 reply metadata model-b": true,
+    "send2 log names model-b": true,
+    "AI view label is B before send": true,
+    "send3 uses endpoint B": true,
+    "send3 labels/status B": true,
+    "send3 reply metadata model-b": true
+  },
+  "measurements": {
+    "rows_min_width": 987,
+    "left_min_width": 987,
+    "right_min_width": 365,
+    "window_min_width": 1372,
+    "children_collapsible": false,
+    "widths": {
+      "1900": {
+        "tag": "W1900",
+        "window_w": 1900,
+        "sizes": [
+          987,
+          893
+        ],
+        "left_w": 987,
+        "right_w": 893,
+        "cut": {
+          "filter": [],
+          "pagination": [],
+          "bottom": []
+        }
+      },
+      "1400": {
+        "tag": "W1400",
+        "window_w": 1400,
+        "sizes": [
+          987,
+          393
+        ],
+        "left_w": 987,
+        "right_w": 393,
+        "cut": {
+          "filter": [],
+          "pagination": [],
+          "bottom": []
+        }
+      },
+      "1100": {
+        "tag": "W1100",
+        "window_w": 1372,
+        "sizes": [
+          987,
+          365
+        ],
+        "left_w": 987,
+        "right_w": 365,
+        "cut": {
+          "filter": [],
+          "pagination": [],
+          "bottom": []
+        }
+      },
+      "900": {
+        "tag": "W900",
+        "window_w": 1372,
+        "sizes": [
+          987,
+          365
+        ],
+        "left_w": 987,
+        "right_w": 365,
+        "cut": {
+          "filter": [],
+          "pagination": [],
+          "bottom": []
+        }
+      }
+    },
+    "collapse_left": [
+      987,
+      365
+    ],
+    "collapse_right": [
+      987,
+      365
+    ],
+    "dark_1900": {
+      "tag": "dark1900",
+      "window_w": 1900,
+      "sizes": [
+        987,
+        893
+      ],
+      "left_w": 987,
+      "right_w": 893,
+      "cut": {
+        "filter": [],
+        "pagination": [],
+        "bottom": []
+      }
+    },
+    "superlookup_checkbox": {
+      "Light (Default)": {
+        "ink_pixels": 22,
+        "fill": "#e3f2fd",
+        "ink": "#1a1a1a",
+        "contrast": 15.24
+      },
+      "Dark": {
+        "ink_pixels": 22,
+        "fill": "#0d47a1",
+        "ink": "#ffffff",
+        "contrast": 8.63
+      }
+    },
+    "send1_A": {
+      "A_reqs": 1,
+      "B_reqs": 0,
+      "last_role": "assistant",
+      "last_model_meta": "model-a",
+      "labels": {
+        "grid": "🔌 A / model-a",
+        "ai": "🔌 A / model-a",
+        "status": "🔌 A: model-a",
+        "client": "custom_openai/model-a"
+      },
+      "log_tail": []
+    },
+    "after_save_hidden": {
+      "grid": "🔌 B / model-b",
+      "ai": "🔌 B / model-b",
+      "status": "🔌 B: model-b",
+      "client": "custom_openai/model-b"
+    },
+    "after_back": {
+      "grid": "🔌 B / model-b",
+      "ai": "🔌 B / model-b",
+      "status": "🔌 B: model-b",
+      "client": "custom_openai/model-b"
+    },
+    "send2_B_rightpanel": {
+      "A_reqs": 0,
+      "B_reqs": 1,
+      "last_role": "assistant",
+      "last_model_meta": "model-b",
+      "labels": {
+        "grid": "🔌 B / model-b",
+        "ai": "🔌 B / model-b",
+        "status": "🔌 B: model-b",
+        "client": "custom_openai/model-b"
+      },
+      "log_tail": [
+        "[ChatBackend] LLM client: custom_openai/model-b",
+        "[ChatBackend] LLM client: custom_openai/model-b"
+      ]
+    },
+    "ai_view_labels_before": {
+      "grid": "🔌 B / model-b",
+      "ai": "🔌 B / model-b",
+      "status": "🔌 B: model-b",
+      "client": "custom_openai/model-b"
+    },
+    "send3_B_aiview": {
+      "A_reqs": 0,
+      "B_reqs": 1,
+      "last_role": "assistant",
+      "last_model_meta": "model-b",
+      "labels": {
+        "grid": "🔌 B / model-b",
+        "ai": "🔌 B / model-b",
+        "status": "🔌 B: model-b",
+        "client": "custom_openai/model-b"
+      },
+      "log_tail": [
+        "[ChatBackend] LLM client: custom_openai/model-b",
+        "[ChatBackend] LLM client: custom_openai/model-b"
+      ]
+    }
+  }
+}

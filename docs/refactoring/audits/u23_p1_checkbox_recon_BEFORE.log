@@ -1,0 +1,36 @@
+Error saving themes: [Errno 2] No such file or directory: 'E:\\Dev\\Work_temp\\SupervertalerPortable\\u23\\recon\\p1-before-head\\workbench\\settings\\themes.json'
+
+=== theme Light (Default): window_bg=#F5F5F5 base=#FFFFFF highlight=#e3f2fd ===
+cb_unchecked   ind=(0,2,13x13) dominant=#ffffff nonfill=  48 contrast_vs_bg=1.09 png=a38efbba6058
+cb_checked     ind=(0,2,13x13) dominant=#e3f2fd nonfill=  48 contrast_vs_bg=1.05 png=db58082d0fdf
+cb_partial     ind=(0,2,13x13) dominant=#ffffff nonfill=  48 contrast_vs_bg=1.09 png=810bbce08f92
+cb_disabled    ind=(0,2,13x13) dominant=#e3f2fd nonfill=  48 contrast_vs_bg=1.05 png=898a0b9f2c63
+rb_unchecked   ind=(0,2,13x13) dominant=#ffffff nonfill=  48 contrast_vs_bg=1.09 png=8dd337075bd7
+rb_checked     ind=(0,2,13x13) dominant=#ffffff nonfill=  48 contrast_vs_bg=1.09 png=32d16b44cfcc
+rb_disabled    ind=(0,2,13x13) dominant=#ffffff nonfill=  48 contrast_vs_bg=1.09 png=6664d95e4243
+CM_checkmark   ind=(0,230,20x20) dominant=#000000 nonfill=   0 contrast_vs_bg=19.26 png=15c2e5e83c62
+CM_teal        ind=(0,230,20x20) dominant=#000000 nonfill=   0 contrast_vs_bg=19.26 png=213740c47e7e
+CM_blue        ind=(0,230,20x20) dominant=#000000 nonfill=   0 contrast_vs_bg=19.26 png=aa5cb644b3ae
+CM_orange      ind=(0,230,20x20) dominant=#000000 nonfill=   0 contrast_vs_bg=19.26 png=995084838a68
+CM_pink        ind=(0,230,20x20) dominant=#000000 nonfill=   0 contrast_vs_bg=19.26 png=0b448ed36380
+CM_radio       ind=(0,0,20x20) dominant=#4caf50 nonfill= 172 contrast_vs_bg=2.55 png=dfbc1793aaf9
+CM_customradio ind=(0,0,22x22) dominant=#4caf50 nonfill= 280 contrast_vs_bg=2.55 png=164ebb902b32
+Error saving themes: [Errno 2] No such file or directory: 'E:\\Dev\\Work_temp\\SupervertalerPortable\\u23\\recon\\p1-before-head\\workbench\\settings\\themes.json'
+
+=== theme Dark: window_bg=#2B2B2B base=#1E1E1E highlight=#0D47A1 ===
+cb_unchecked   ind=(0,2,13x13) dominant=#1e1e1e nonfill=  48 contrast_vs_bg=1.18 png=da1ca577ddea
+cb_checked     ind=(0,2,13x13) dominant=#0d47a1 nonfill=  48 contrast_vs_bg=1.64 png=929cecc0909d
+cb_partial     ind=(0,2,13x13) dominant=#1e1e1e nonfill=  48 contrast_vs_bg=1.18 png=957e9ca37edc
+cb_disabled    ind=(0,2,13x13) dominant=#0d47a1 nonfill=  48 contrast_vs_bg=1.64 png=60f1b0d87147
+rb_unchecked   ind=(0,2,13x13) dominant=#1e1e1e nonfill=  48 contrast_vs_bg=1.18 png=aa4a5a8c0be9
+rb_checked     ind=(0,2,13x13) dominant=#1e1e1e nonfill=  48 contrast_vs_bg=1.18 png=1c1a948d60f9
+rb_disabled    ind=(0,2,13x13) dominant=#1e1e1e nonfill=  48 contrast_vs_bg=1.18 png=4e2dbba9e808
+CM_checkmark   ind=(0,0,20x20) dominant=#4caf50 nonfill=  52 contrast_vs_bg=5.09 png=1fea72ad7075
+CM_teal        ind=(0,0,20x20) dominant=#009688 nonfill=  52 contrast_vs_bg=3.86 png=23358a94c6ca
+CM_blue        ind=(0,0,20x20) dominant=#4d94ff nonfill=  47 contrast_vs_bg=4.72 png=57dccb3848d7
+CM_orange      ind=(0,0,20x20) dominant=#ff9800 nonfill=  50 contrast_vs_bg=6.57 png=2769e8483fef
+CM_pink        ind=(0,0,20x20) dominant=#ffb6c1 nonfill=  45 contrast_vs_bg=8.57 png=5a1c9732a9f3
+CM_radio       ind=(0,0,20x20) dominant=#4caf50 nonfill= 156 contrast_vs_bg=5.09 png=6f8f89d75ed8
+CM_customradio ind=(0,0,22x22) dominant=#4caf50 nonfill= 264 contrast_vs_bg=5.09 png=eb1668dc6802
+QThreadStorage: entry 1 destroyed before end of thread 0x156e52f1350
+QThreadStorage: entry 0 destroyed before end of thread 0x156e52f1350
